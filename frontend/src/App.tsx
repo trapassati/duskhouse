@@ -269,7 +269,6 @@ export function App({ hass, narrow, config }: Props) {
       ref={root}
       data-moment={moment}
       data-paused={hidden || undefined}
-      data-energy={(sources !== null && shows("energy")) || undefined}
       data-cameras={blocks.includes("cameras") || undefined}
       onKeyDown={(event) => event.key === "Escape" && open && open.panel !== "guide" && close()}
       className="sky relative h-full overflow-hidden font-sans text-white tabular-nums antialiased"
@@ -386,7 +385,7 @@ export function App({ hass, narrow, config }: Props) {
           onAlerts={() => setOpen({ panel: "alerts" })}
           onRooms={openSetup}
           onMusic={rooms.some(({ players }) => players.length > 0) ? () => setOpen({ panel: "music" }) : undefined}
-          onScenes={hass.user?.is_admin && scenes ? () => setOpen({ panel: "scenes" }) : undefined}
+          onScenes={hass.user?.is_admin && scenes && (rooms.length > 0 || ownScenes(hass).length > 0) ? () => setOpen({ panel: "scenes" }) : undefined}
           onOrder={hass.user?.is_admin && rooms.length > 1 ? () => setOpen({ panel: "order" }) : undefined}
           onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
         />
@@ -467,7 +466,8 @@ export function App({ hass, narrow, config }: Props) {
       )}
       {watched.length > 0 && <CameraSheet cameras={watched} t={t} getHass={getHass} onClose={close} />}
       {room && <RoomSheet room={room} language={hass.language} {...sheet} />}
-      <Toast notice={notice} t={t} />
+      {/* It would cover the controls of a panel. */}
+      <Toast notice={open ? null : notice} t={t} />
       {open?.panel !== "guide" && (
         <Bar label={t.actions} items={items} active={open?.panel ?? null} onPick={pick} />
       )}

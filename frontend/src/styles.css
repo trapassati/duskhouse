@@ -50,8 +50,7 @@ summary:focus-visible {
 }
 
 /* The house scrolls away with the top of the page; the sky stays. */
-.sky { --house: min(92cqw, 48cqh); --house-top: calc(var(--top) + 7cqh + 12px); --below: 226px; }
-.sky[data-energy] { --energy: 40px; }
+.sky { --house: min(92cqw, 48cqh); --house-top: calc(var(--top) + 7cqh + 12px); }
 .scene {
   position: absolute;
   inset: 0 0 auto;
@@ -64,9 +63,8 @@ summary:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  /* Room for the house, which is two thirds as high as it is wide. */
-  min-height: calc(var(--house-top) + var(--house) * 0.64 + var(--below) + var(--energy, 0px));
+  /* Between the date and the greeting is the house, two thirds as high as it is wide. */
+  gap: calc(7cqh + var(--house) * 0.64 - 36px);
   padding-top: calc(var(--top) + 16px);
   padding-bottom: 24px;
 }
@@ -82,7 +80,7 @@ summary:focus-visible {
 .sun { left: 66%; top: calc(var(--top) + 1cqh); width: 40cqw; }
 
 @container duskhouse (min-width: 600px) {
-  .sky { --house: min(80cqw, 54cqh); --below: 262px; }
+  .sky { --house: min(80cqw, 54cqh); }
   .sun { width: 30cqw; }
 }
 @container duskhouse (min-width: 900px) {
@@ -90,7 +88,7 @@ summary:focus-visible {
   /* The rooms rest above the bar; the house grows into the space that is left. */
   .page { display: flex; flex-direction: column; min-height: 100%; }
   .stage { flex: 1 0 auto; display: flex; flex-direction: column; min-height: max(320px, 44cqh); }
-  .hero { flex: 1; min-height: 0; }
+  .hero { flex: 1; gap: 12px; }
   .scene { bottom: -60px; height: auto; }
   .house { top: 0; bottom: 36px; left: auto; right: calc(4cqw + var(--side, 0px)); transform: none; }
   .house svg { height: 100%; }
@@ -98,7 +96,7 @@ summary:focus-visible {
 }
 
 /* With cameras, a large screen has a second column for them. */
-.columns { display: grid; gap: 24px; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 @container duskhouse (min-width: 1100px) {
   .sky[data-cameras] { --side: 400px; --house: min(calc((100cqw - 400px) * 0.6), calc(96cqw - 780px)); --halo: 46% 60% at 50% 34%; }
   .sky[data-cameras] .columns { grid-template-columns: minmax(0, 1fr) 376px; grid-template-rows: repeat(var(--blocks), auto) 1fr; align-items: start; }

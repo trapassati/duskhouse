@@ -132,4 +132,4 @@ export const ownScenes = (hass: Hass): { id: string; name: string }[] =>
   Object.values(hass.states)
     .filter(({ entity_id: id }) => /^(scene|script)\./.test(id) && !hass.entities[id]?.hidden)
     .map(({ entity_id: id, attributes }) => ({ id, name: String(attributes.friendly_name ?? id) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));

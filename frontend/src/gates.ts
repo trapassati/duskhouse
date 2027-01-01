@@ -53,7 +53,7 @@ export const openersOf = (hass: Hass): Opener[] =>
         (!id.startsWith("script.") && GATELIKE.test(name));
       return { id, name, likely };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
 /** Writes the gates in the options of the integration. */
 export const saveGates = (hass: Hass, gate: string | null, pedestrian_gate: string | null): Promise<unknown> =>

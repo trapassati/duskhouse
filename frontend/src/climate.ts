@@ -59,7 +59,10 @@ export const setsTemperature = (state: EntityState): boolean =>
   (Number(state.attributes.supported_features ?? 0) & (TARGET | RANGE)) !== 0;
 /** Ventilation is a climate device that only moves air. */
 const onlyMovesAir = (state: EntityState): boolean =>
-  !setsTemperature(state) && strings(state.attributes.hvac_modes).every((mode) => mode === "off" || mode === "fan_only");
+  !setsTemperature(state) &&
+  // One that is gone may not say what it can do.
+  strings(state.attributes.hvac_modes).length > 0 &&
+  strings(state.attributes.hvac_modes).every((mode) => mode === "off" || mode === "fan_only");
 
 export function climateOf(hass: Hass, state: EntityState): Climate {
   const { entity_id: id, attributes } = state;

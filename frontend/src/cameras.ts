@@ -9,16 +9,16 @@ export interface Camera {
 }
 
 export function camerasOf(hass: Hass): Camera[] {
-  return Object.values(hass.entities)
-    .filter((entry) => entry.entity_id.startsWith("camera.") && !entry.hidden && !entry.entity_category)
-    .flatMap((entry) => hass.states[entry.entity_id] ?? [])
+  // Those set up in YAML have no entry in the registry.
+  return Object.values(hass.states)
+    .filter(({ entity_id: id }) => id.startsWith("camera.") && !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
     .map(({ entity_id: id, state, attributes }) => ({
       id,
       name: String(attributes.friendly_name ?? id),
       available: state !== "unavailable",
       still: typeof attributes.entity_picture === "string" ? attributes.entity_picture : null,
     }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id));
 }
 
 /** The moving pictures every camera has, as a last resort. */

@@ -138,11 +138,11 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
       lights: (lights.get(id) ?? [])
         .filter((state) => !isGroup(state))
         .map(lightOf)
-        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
       climates: climate.map((state) => climateOf(hass, state)),
       players: (players.get(id) ?? [])
         .map((state) => playerOf(hass, state))
-        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
     };
   };
   const place = (id: string) => {
@@ -152,7 +152,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
   return [
     ...Object.keys(hass.areas)
       .map(room)
-      .sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      .sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
     room(""),
   ].filter(({ id, lights, climates, players, temperature }) => lights.length + climates.length + players.length > 0 || (id !== "" && temperature !== null));
 }

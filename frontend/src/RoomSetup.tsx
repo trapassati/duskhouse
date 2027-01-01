@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveRooms, undoRooms } from "./areas";
-import { likelyLights, readDashboards, roomsFrom, type Dashboard } from "./dashboard";
+import { likelyLights, plain, readDashboards, roomsFrom, type Dashboard } from "./dashboard";
 import type { Strings } from "./i18n";
 import { isSwitch, placeable, roomOf, type OwnRooms } from "./rooms";
 import { Sheet } from "./Sheet";
 import type { Hass } from "./types";
 
 const HIDDEN = "hidden";
+const NEW = "new";
 
 interface Props {
   hass: Hass;
@@ -35,6 +36,8 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(devices.map(({ id }): [string, string | null] => [id, roomOf(hass, own, id)])),
   );
+  /** The device whose new room is being named. */
+  const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -74,6 +77,15 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
     };
   }, []);
 
+  const addRoom = () => {
+    const name = naming?.name.trim();
+    if (!naming || !name) return;
+    const same = choices.find((choice) => plain(choice.name) === plain(name));
+    const room = same?.id ?? `room:${plain(name)}`;
+    if (!same) setNewRooms((before) => ({ ...before, [room]: { name } }));
+    setDraft((before) => ({ ...before, [naming.id]: room }));
+    setNaming(null);
+  };
   const changed = devices.filter(({ id }) => draft[id] !== roomOf(hass, own, id)).length;
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -88,10 +100,10 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
 
   const choices = [...Object.keys(hass.areas), ...Object.keys(newRooms)]
     .map((id) => ({ id, name: nameOf(id) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const sorted = devices
     .map((device) => ({ ...device, room: draft[device.id] }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const groups = [
     ...choices.map(({ id, name }) => ({ key: id as string | null, name })),
     { key: "", name: t.noRoom },
@@ -103,9 +115,9 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
   const secondary = "min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold disabled:opacity-50";
   return (
     <Sheet title={t.roomSetup} subtitle={step?.label} t={t} onClose={onClose}>
-      <p className="px-1.5 text-[15px]">{t.roomSetupHint}</p>
+      <p className="px-1.5 text-[15px]">{devices.length ? t.roomSetupHint : t.noRooms}</p>
       <p role="status" className="mt-3 px-1.5 text-[15px] font-semibold">
-        {message ?? (dashboards ? "" : t.reading)}
+        {devices.length > 0 && (message ?? (dashboards ? "" : t.reading))}
       </p>
       {dashboards && dashboards.length > 0 && (own || dashboards.length > 1) && (
         <div className="mt-3 flex flex-col gap-2">
@@ -128,7 +140,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
           </Title>
           <ul className="flex flex-col gap-2">
             {group.devices.map(({ id, name, room }) => (
-              <li key={id} className="flex min-h-14 items-center gap-3 rounded-[20px] bg-white/12 py-1.5 pr-1.5 pl-4">
+              <li key={id} className="flex min-h-14 flex-wrap items-center gap-3 rounded-[20px] bg-white/12 py-1.5 pr-1.5 pl-4">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span className="block text-base font-medium">{name}</span>
                   {isSwitch(id) && room !== null && <span className="block text-sm">{t.switchAsLight}</span>}
@@ -138,10 +150,11 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
                 </span>
                 <select
                   aria-label={t.roomFor(name)}
-                  value={room ?? HIDDEN}
-                  onChange={({ target: { value } }) =>
-                    setDraft((before) => ({ ...before, [id]: value === HIDDEN ? null : value }))
-                  }
+                  value={naming?.id === id ? NEW : (room ?? HIDDEN)}
+                  onChange={({ target: { value } }) => {
+                    setNaming(value === NEW ? { id, name: "" } : null);
+                    if (value !== NEW) setDraft((before) => ({ ...before, [id]: value === HIDDEN ? null : value }));
+                  }}
                   className="h-11 w-36 shrink-0 rounded-2xl bg-[#100f3c]/50 px-3 text-base text-white"
                 >
                   {choices.map((choice) => (
@@ -155,7 +168,31 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
                   <option value={HIDDEN} className="bg-white text-ink">
                     {t.notShown}
                   </option>
+                  <option value={NEW} className="bg-white text-ink">
+                    {t.newRoom}
+                  </option>
                 </select>
+                {naming?.id === id && (
+                  <form
+                    className="flex w-full gap-2 pb-1"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      addRoom();
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      aria-label={t.newRoomName}
+                      placeholder={t.newRoomName}
+                      value={naming.name}
+                      onChange={({ target }) => setNaming({ id, name: target.value })}
+                      className="h-11 min-w-0 flex-1 rounded-2xl bg-white px-3 text-base text-ink placeholder:text-ink/60"
+                    />
+                    <button disabled={!naming.name.trim()} className="min-h-11 rounded-2xl bg-[#100f3c]/50 px-4 text-[15px] font-semibold disabled:opacity-50">
+                      {t.addRoom}
+                    </button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>

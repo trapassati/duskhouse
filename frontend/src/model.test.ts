@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { alertsOf, hideAlert } from "./alerts";
 import { gateService, gatesOf, openersOf } from "./gates";
 import { dayFrom, liveOf, metersOf, readDay } from "./energy";
+import { camerasOf } from "./cameras";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { planFor, saveRooms, undoRooms } from "./areas";
@@ -283,6 +284,26 @@ describe("climate", () => {
     expect(stepped(thermostat, 19.3, -1)).toBe(19);
     expect(stepped(thermostat, 30, 1)).toBe(30);
     expect(stepped({ ...thermostat, step: 0.1 }, 19.2, 1)).toBe(19.3);
+  });
+});
+
+describe("homes unlike ours", () => {
+  it("shows a camera that is not in the registry, but not a hidden one", () => {
+    const hass = pretendHome();
+    delete hass.entities["camera.garden"];
+    hass.entities["camera.driveway"].hidden = true;
+    expect(camerasOf(hass).map(({ id }) => id)).toEqual(["camera.garden"]);
+  });
+
+  it("does not take a thermostat that is gone for ventilation", () => {
+    const hass = pretendHome();
+    expect(climateOf(hass, { entity_id: "climate.gone", state: "unavailable", attributes: {} }).kind).toBe("thermostat");
+  });
+
+  it("puts room 2 before room 10", () => {
+    const hass = pretendHome();
+    hass.areas = Object.fromEntries(["10", "2"].map((n) => [n, { area_id: n, name: `Room ${n}`, temperature_entity_id: "sensor.living" }]));
+    expect(roomsOf(hass).map(({ name }) => name).filter(Boolean)).toEqual(["Room 2", "Room 10"]);
   });
 });
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1
+
+Tried on homes of many kinds: empty, very large, without rooms, with devices that do not answer, and with people who are not administrators.
+
+- Rooms can be created in **More > Rooms and devices**, for homes that have no areas yet.
+- Fixed: cameras set up in YAML were missing.
+- Fixed: a thermostat that does not answer could be listed as ventilation.
+- Fixed: on small phones the greeting covered the house and the page moved sideways.
+- Room 2 comes before room 10. An empty home says what to add.
+
 ## 0.6.0
 
 Customize.
