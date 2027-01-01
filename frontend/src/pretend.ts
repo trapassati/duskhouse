@@ -19,6 +19,12 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   add("light.porch", "on", { friendly_name: "Porch", supported_color_modes: ["brightness"], brightness: 120 });
   add("climate.bedroom", "heat", { current_temperature: 19.6 }, { area_id: "bedroom" });
   add("climate.bathroom", "heat", { current_temperature: 22.3 }, { area_id: "bathroom" });
+  add("lock.intercom", "locked", { supported_features: 0 }, { area_id: "living" });
+  add("cover.gate", "closed", { supported_features: 11 });
+  const view = (sky: string, ground: string) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><path d="M0 0h320v180H0z" fill="${sky}"/><path d="M0 84l70-26 80 22 80-30 90 28v102H0z" fill="#3D4A9C"/><path d="M0 118h320v62H0z" fill="${ground}"/><path d="M130 118h60l60 62H70z" fill="#A7B1E4"/></svg>`)}#`;
+  add("camera.driveway", "idle", { friendly_name: "Driveway", entity_picture: view("#6F7CCB", "#283272") });
+  add("camera.garden", "idle", { friendly_name: "Garden", entity_picture: view("#8792DA", "#2B3A6E") });
   add("sensor.living", "21.4");
   add("weather.home", "rainy", { temperature: 11, temperature_unit: "°C" });
   add("sensor.garden", "9.8", { unit_of_measurement: "°C" });
@@ -45,10 +51,22 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     config: { unit_system: { temperature: "°C" } },
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);
+      if (message.type === "camera/capabilities") return { frontend_stream_types: [] } as T;
       if (message.type === "frontend/set_user_data") stored[key] = message.value;
       return { value: stored[key] ?? null } as T;
     },
-    async callService(_domain, service, data = {}, target) {
+    connection: { subscribeMessage: () => Promise.reject(new Error("Not in the pretend home")) },
+    async callService(domain, service, data = {}, target) {
+      if (domain === "cover") {
+        const id = target!.entity_id[0];
+        const to = (state: string) => {
+          hass.states = { ...hass.states, [id]: { ...hass.states[id], state } };
+          onChange?.(hass);
+        };
+        to(service === "open_cover" ? "opening" : "closing");
+        setTimeout(() => to(service === "open_cover" ? "open" : "closed"), 1600);
+      }
+      if (domain !== "light") return;
       const next = { ...hass.states };
       for (const id of target?.entity_id ?? []) {
         const light = next[id];

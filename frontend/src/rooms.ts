@@ -75,7 +75,9 @@ export function roomsOf(hass: Hass): Room[] {
     const area = hass.areas[id];
     const sensor = area?.temperature_entity_id ? hass.states[area.temperature_entity_id] : undefined;
     const measured = Number.parseFloat(sensor?.state ?? "");
-    const climate = (area && climates.get(id)) ?? [];
+    // A thermostat knows the room better than a fan that also measures the air.
+    const aims = (state: EntityState) => (number(state.attributes.temperature) === null ? 1 : 0);
+    const climate = [...((area && climates.get(id)) || [])].sort((a, b) => aims(a) - aims(b));
     return {
       id,
       name: area?.name ?? "",

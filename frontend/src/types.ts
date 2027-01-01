@@ -26,6 +26,9 @@ export interface Hass {
   dockedSidebar?: "docked" | "always_hidden" | "auto";
   config: { unit_system: { temperature: string } };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
+  connection: {
+    subscribeMessage<T>(callback: (event: T) => void, message: Record<string, unknown>): Promise<() => Promise<void>>;
+  };
   /** Shows a message by itself when the service fails. */
   callService(
     domain: string,
@@ -39,4 +42,6 @@ export interface Hass {
 export interface PanelConfig {
   weather?: string;
   outdoor_temperature?: string;
+  gate?: string;
+  pedestrian_gate?: string;
 }

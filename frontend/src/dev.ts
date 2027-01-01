@@ -10,6 +10,12 @@ if (temperature) hass.states["sensor.garden"].state = temperature;
 const sun = query.get("sun");
 if (sun) hass.states["sun.sun"].attributes.elevation = Number(sun);
 
+const config = {
+  outdoor_temperature: "sensor.garden",
+  gate: query.has("nogate") ? undefined : "cover.gate",
+  pedestrian_gate: "lock.intercom",
+};
+
 const panel = document.createElement("duskhouse-panel");
-Object.assign(panel, { hass, narrow: innerWidth < 870, panel: { config: { outdoor_temperature: "sensor.garden" } } });
+Object.assign(panel, { hass, narrow: innerWidth < 870, panel: { config } });
 document.body.append(panel);

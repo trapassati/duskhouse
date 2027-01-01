@@ -47,7 +47,7 @@ button:focus-visible,
 }
 
 /* The house scrolls away with the top of the page; the sky stays. */
-.sky { --house: min(92cqw, 48cqh); --house-top: calc(var(--top) + 7cqh + 12px); --below: 170px; }
+.sky { --house: min(92cqw, 48cqh); --house-top: calc(var(--top) + 7cqh + 12px); --below: 226px; }
 .scene {
   position: absolute;
   inset: 0 0 auto;
@@ -76,13 +76,21 @@ button:focus-visible,
 .sun { left: 66%; top: calc(var(--top) + 1cqh); width: 40cqw; }
 
 @container duskhouse (min-width: 600px) {
-  .sky { --house: min(80cqw, 54cqh); --below: 190px; }
+  .sky { --house: min(80cqw, 54cqh); --below: 262px; }
   .sun { width: 30cqw; }
 }
 @container duskhouse (min-width: 900px) {
   .sky { --halo: 46% 60% at 66% 34%; --house: min(56cqw, 82cqh); --house-top: calc(var(--top) + 1cqh); --below: 20px; }
-  .house { left: auto; right: 4cqw; transform: none; }
+  .house { left: auto; right: calc(4cqw + var(--side, 0px)); transform: none; }
   .sun { left: 72%; top: -3cqh; width: 20cqw; }
+}
+
+/* With cameras, a large screen has a second column for them. */
+.columns { display: grid; gap: 24px; }
+@container duskhouse (min-width: 1100px) {
+  .sky[data-cameras] { --side: 400px; --house: min((100cqw - 400px) * 0.6, 82cqh); --halo: 46% 60% at 50% 34%; }
+  .sky[data-cameras] .columns { grid-template-columns: minmax(0, 1fr) 376px; align-items: start; }
+  .sky[data-cameras] .sun { left: calc((100cqw - 400px) * 0.74); }
 }
 
 .effects {
@@ -107,6 +115,7 @@ button:focus-visible,
   75% { transform: translate(16px, 30cqh); }
   to { transform: translate(-14px, 60cqh); }
 }
+@keyframes wave { from { transform: scale(1); opacity: 0.95; } to { transform: scale(7); opacity: 0; } }
 @keyframes flash { 0%, 88%, 100% { opacity: 0; } 90% { opacity: 0.55; } 92% { opacity: 0.12; } 94% { opacity: 0.4; } }
 @keyframes smoke {
   from { transform: translate(0, 0) scale(0.5); opacity: 0; }

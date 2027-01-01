@@ -6,6 +6,8 @@ DOMAIN = "duskhouse"
 
 CONF_WEATHER = "weather"
 CONF_OUTDOOR_TEMPERATURE = "outdoor_temperature"
+CONF_GATE = "gate"
+CONF_PEDESTRIAN_GATE = "pedestrian_gate"
 
 PANEL_URL_PATH = "duskhouse"
 PANEL_COMPONENT = "duskhouse-panel"

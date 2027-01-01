@@ -13,13 +13,17 @@
   "options": {
     "step": {
       "init": {
-        "title": "Weather around the house",
-        "description": "Leave a field empty to let Duskhouse choose.",
+        "title": "Duskhouse options",
+        "description": "No field is required. A gate left empty is not shown; for the weather, Duskhouse chooses.",
         "data": {
+          "gate": "Driveway gate",
+          "pedestrian_gate": "Pedestrian gate",
           "weather": "Weather service",
           "outdoor_temperature": "Outdoor temperature sensor"
         },
         "data_description": {
+          "gate": "A gate with a state shows whether it is open. Locks, buttons, switches and scripts send an impulse.",
+          "pedestrian_gate": "For example the intercom that opens the door.",
           "weather": "Decides rain, snow, fog and the other effects.",
           "outdoor_temperature": "For example a weather station in the garden. The weather service is used when the sensor does not answer."
         }

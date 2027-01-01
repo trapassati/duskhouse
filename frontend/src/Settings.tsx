@@ -11,9 +11,11 @@ interface Props {
   trial: Condition | null;
   onTrial: (condition: Condition | null) => void;
   onClose: () => void;
+  /** Opens the options of the integration; absent for people who cannot change them. */
+  onOptions?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions }: Props) {
   const [home, setHome] = useState<boolean | null>(null);
   const [message, setMessage] = useState(t.homeHint);
   const [busy, setBusy] = useState(false);
@@ -56,11 +58,19 @@ export function Settings({ hass, t, trial, onTrial, onClose }: Props) {
         <p role="status" className="mt-3 px-1.5 text-[15px]">
           {message}
         </p>
+        {onOptions && (
+          <button
+            onClick={onOptions}
+            className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.options}
+          </button>
+        )}
         <h2 className="mt-6 px-1.5 text-base font-semibold">{t.effects}</h2>
         <p className="mt-1 mb-3 px-1.5 text-[15px]">{t.effectsHint}</p>
         <div className="grid grid-cols-3 gap-2">
           <button aria-pressed={!trial} onClick={() => onTrial(null)} className={chip(!trial)}>
-            {t.live}
+            {t.realWeather}
           </button>
           {CONDITIONS.map((condition) => (
             <button

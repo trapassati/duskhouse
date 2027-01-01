@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gateService, gatesOf } from "./gates";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { pretendHome } from "./pretend";
@@ -65,6 +66,41 @@ describe("light calls", () => {
     expect([table, worktop, lamp].map((light) => swatchesFor(light).length)).toEqual([0, 4, 8]);
     expect(colorCall(worktop, SWATCHES[0]).data).toEqual({ color_temp_kelvin: 2700 });
     expect(colorCall(lamp, SWATCHES[6]).data).toEqual({ rgb_color: [50, 110, 255] });
+  });
+});
+
+describe("gates", () => {
+  const gate = (id: string, state: string, supported_features = 0) => {
+    const hass = pretendHome();
+    hass.states[id] = { entity_id: id, state, attributes: { supported_features } };
+    const [found] = gatesOf(hass, { gate: id });
+    return { ...found, service: gateService(hass, found) };
+  };
+
+  it("shows only the gates that were chosen", () => {
+    const hass = pretendHome();
+    expect(gatesOf(hass, {})).toEqual([]);
+    expect(gatesOf(hass, { pedestrian_gate: "lock.intercom" }).map((g) => g.kind)).toEqual(["ped"]);
+  });
+
+  it("opens, closes and stops a cover, if it can", () => {
+    expect(gate("cover.a", "closed", 11).service).toEqual({ domain: "cover", service: "open_cover" });
+    expect(gate("cover.a", "open", 11).service).toEqual({ domain: "cover", service: "close_cover" });
+    expect(gate("cover.a", "opening", 11).service).toEqual({ domain: "cover", service: "stop_cover" });
+    expect(gate("cover.a", "opening", 3).service).toBeNull();
+    expect(gate("cover.a", "open", 1).action).toBeNull();
+  });
+
+  it("sends the right impulse to everything else", () => {
+    expect(gate("lock.a", "locked").service?.service).toBe("unlock");
+    expect(gate("lock.a", "locked", 1).service?.service).toBe("open");
+    expect(gate("button.a", "unknown").service?.service).toBe("press");
+    expect(gate("switch.a", "off").service?.service).toBe("turn_on");
+    expect(gate("script.a", "off").service?.service).toBe("turn_on");
+  });
+
+  it("does nothing with a gate that does not answer", () => {
+    expect(gate("lock.a", "unavailable").service).toBeNull();
   });
 });
 

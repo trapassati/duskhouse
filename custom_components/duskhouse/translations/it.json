@@ -13,13 +13,17 @@
   "options": {
     "step": {
       "init": {
-        "title": "Meteo intorno alla casa",
-        "description": "Lascia vuoto un campo per far scegliere a Duskhouse.",
+        "title": "Opzioni di Duskhouse",
+        "description": "Nessun campo è obbligatorio. Un cancello lasciato vuoto non compare; per il meteo sceglie Duskhouse.",
         "data": {
+          "gate": "Cancello carraio",
+          "pedestrian_gate": "Cancelletto pedonale",
           "weather": "Servizio meteo",
           "outdoor_temperature": "Sensore di temperatura esterna"
         },
         "data_description": {
+          "gate": "Un cancello con stato mostra se è aperto. Serrature, pulsanti, interruttori e script mandano un impulso.",
+          "pedestrian_gate": "Per esempio il citofono che apre la porta.",
           "weather": "Decide pioggia, neve, nebbia e gli altri effetti.",
           "outdoor_temperature": "Per esempio una stazione meteo in giardino. Se il sensore non risponde si usa il servizio meteo."
         }

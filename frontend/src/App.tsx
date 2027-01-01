@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bar, type Item } from "./Bar";
+import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
+import { camerasOf } from "./cameras";
+import { GateSheet } from "./GateSheet";
+import { gateService, gatesOf, type Gate, type GateKind } from "./gates";
 import { House } from "./House";
 import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
@@ -34,7 +39,15 @@ function useHidden(): boolean {
   return hidden;
 }
 
-type Open = "settings" | "lights" | { room: string } | null;
+type Open =
+  | { panel: "settings" | "lights" | "cameras" }
+  | { panel: "gates"; kind: GateKind }
+  | { panel: "camera" | "room"; id: string }
+  | null;
+
+const GATE = "M3 20V6M21 20V6M3 9h18M3 17h18M7.5 17V9M12 17V9M16.5 17V9";
+const DOOR = "M7 21V4h10v17M4 21h16M10.5 4v17M14 4v17M7 9h10M7 17h10";
+const TUNE = "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
 
 interface Props {
   hass: Hass;
@@ -54,6 +67,8 @@ export function App({ hass, narrow, config }: Props) {
 
   const t = stringsFor(hass.language);
   const rooms = useSteady(roomsOf(hass));
+  const cameras = useSteady(camerasOf(hass));
+  const gates = gatesOf(hass, config);
   const weather = outdoors(hass, config);
   const moment = momentOf(hass, now.getHours());
   const condition = trial ?? weather.condition;
@@ -77,7 +92,8 @@ export function App({ hass, narrow, config }: Props) {
     opener.current = (root.current?.getRootNode() as ShadowRoot).activeElement;
     setOpen(next);
   }, []);
-  const openRoom = useCallback((room: string) => show({ room }), []);
+  const openRoom = useCallback((id: string) => show({ panel: "room", id }), []);
+  const openCamera = useCallback((id: string) => show({ panel: "camera", id }), []);
   const close = () => {
     setOpen(null);
     // The page is inert until the panel is gone.
@@ -87,11 +103,41 @@ export function App({ hass, narrow, config }: Props) {
     for (const { service, data, ids } of calls)
       latest.current.callService("light", service, data, { entity_id: ids }).catch(() => undefined);
   }, []);
-  const openAreas = (area: string) => {
-    history.pushState(null, "", area ? `/config/areas/area/${area}` : "/config/areas/dashboard");
+  const getHass = useCallback(() => latest.current, []);
+  const openGate = async (gate: Gate) => {
+    const ask = gateService(latest.current, gate);
+    if (!ask) throw new Error("The gate cannot do that now");
+    await latest.current.callService(ask.domain, ask.service, {}, { entity_id: [gate.id] });
+  };
+  const visit = (path: string) => {
+    history.pushState(null, "", path);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   };
-  const room = open && typeof open === "object" ? rooms.find(({ id }) => id === open.room) : undefined;
+  const openAreas = (area: string) => visit(area ? `/config/areas/area/${area}` : "/config/areas/dashboard");
+  const openOptions = () => visit("/config/integrations/integration/duskhouse");
+
+  const hasLights = rooms.some(({ lights }) => lights.length > 0);
+  const items: Item[] = [
+    ...(cameras.length ? [{ id: "cameras", icon: CAMERA, label: t.cameras }] : []),
+    ...(gates.length
+      ? [
+          {
+            id: "gates",
+            icon: gates[0].kind === "car" ? GATE : DOOR,
+            label: gates.length > 1 ? t.gates : t.gate[gates[0].kind],
+          },
+        ]
+      : []),
+    ...(hasLights ? [{ id: "lights", icon: BULB, label: t.allLights }] : []),
+    { id: "settings", icon: TUNE, label: t.more },
+  ];
+  const pick = (id: string) => {
+    if (open?.panel === id) close();
+    else if (id === "gates") show({ panel: id, kind: gates[0].kind });
+    else show({ panel: id as "settings" | "lights" | "cameras" });
+  };
+  const room = open?.panel === "room" ? rooms.find(({ id }) => id === open.id) : undefined;
+  const watched = open?.panel === "cameras" ? cameras : open?.panel === "camera" ? cameras.filter(({ id }) => id === open.id) : [];
   const sheet = { t, onCall: call, onClose: close, onAreas: hass.user?.is_admin ? openAreas : undefined };
 
   return (
@@ -99,6 +145,8 @@ export function App({ hass, narrow, config }: Props) {
       ref={root}
       data-moment={moment}
       data-paused={hidden || undefined}
+      data-cameras={cameras.length > 0 || undefined}
+      onKeyDown={(event) => event.key === "Escape" && open && close()}
       className="sky relative h-full overflow-hidden font-sans text-white tabular-nums antialiased"
     >
       <Tone condition={condition} />
@@ -116,7 +164,7 @@ export function App({ hass, narrow, config }: Props) {
           />
           <Weather condition={condition} celsius={celsius} moment={moment} />
         </div>
-        <div className="relative pr-[calc(var(--right)+16px)] pb-[calc(var(--bottom)+24px)] pl-[calc(var(--left)+16px)] @min-[600px]:pr-[calc(var(--right)+32px)] @min-[600px]:pl-[calc(var(--left)+32px)] @min-[900px]:pl-[calc(var(--left)+40px)]">
+        <div className="relative pr-[calc(var(--right)+16px)] pb-[calc(var(--bottom)+100px)] pl-[calc(var(--left)+16px)] @min-[600px]:pr-[calc(var(--right)+32px)] @min-[600px]:pl-[calc(var(--left)+32px)] @min-[900px]:pl-[calc(var(--left)+40px)]">
           <div className="hero">
             <div className="flex items-center gap-3">
               {(narrow || hass.dockedSidebar === "always_hidden") && (
@@ -127,9 +175,6 @@ export function App({ hass, narrow, config }: Props) {
               <p className="flex-1 text-base first-letter:uppercase @min-[600px]:text-lg">
                 {date}, {time}
               </p>
-              <button aria-label={t.settings} onClick={() => show("settings")} className={round}>
-                <Icon path="M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0" />
-              </button>
             </div>
             <div>
               <h1 className="text-[44px] leading-tight font-semibold tracking-tight @min-[600px]:text-[64px]">{hello}</h1>
@@ -144,25 +189,54 @@ export function App({ hass, narrow, config }: Props) {
                   </span>
                 </p>
               )}
-              {rooms.some(({ lights }) => lights.length > 0) && (
-                <button
-                  onClick={() => show("lights")}
-                  className="mt-4 flex min-h-12 items-center gap-2.5 rounded-full border border-white/25 bg-white/14 pr-4 pl-4 text-base font-semibold"
-                >
-                  <Icon path={BULB} size={22} />
-                  {t.lights(lightsOn(rooms)).replace(/\.$/, "")}
-                  <Icon path="M9 6l6 6-6 6" size={18} />
-                </button>
+              {hasLights && <p className="mt-1 text-base">{t.lights(lightsOn(rooms))}</p>}
+              {gates.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  {gates.map(({ kind }, i) => (
+                    <button
+                      key={kind}
+                      onClick={() => show({ panel: "gates", kind })}
+                      className={`flex min-h-14 items-center gap-2.5 rounded-[20px] px-5 text-base font-semibold text-shadow-none ${i === 0 ? "bg-white text-ink" : "border border-white/25 bg-white/14"}`}
+                    >
+                      {i === 0 && <Icon path={kind === "car" ? GATE : DOOR} />}
+                      {i === 0 ? t.openGate[kind] : t.gate[kind]}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           </div>
-          <Rooms rooms={rooms} t={t} language={hass.language} onCall={call} onOpen={openRoom} />
+          <div className="columns">
+            <Rooms rooms={rooms} t={t} language={hass.language} onCall={call} onOpen={openRoom} />
+            {cameras.length > 0 && <Cameras cameras={cameras} t={t} onOpen={openCamera} />}
+          </div>
         </div>
       </div>
 
-      {open === "settings" && <Settings hass={hass} t={t} trial={trial} onTrial={setTrial} onClose={close} />}
-      {open === "lights" && <LightsSheet rooms={rooms} {...sheet} />}
+      {open?.panel === "settings" && (
+        <Settings
+          hass={hass}
+          t={t}
+          trial={trial}
+          onTrial={setTrial}
+          onClose={close}
+          onOptions={hass.user?.is_admin ? openOptions : undefined}
+        />
+      )}
+      {open?.panel === "lights" && <LightsSheet rooms={rooms} {...sheet} />}
+      {open?.panel === "gates" && gates.length > 0 && (
+        <GateSheet
+          gates={gates}
+          kind={open.kind}
+          onKind={(kind) => setOpen({ panel: "gates", kind })}
+          t={t}
+          onGate={openGate}
+          onClose={close}
+        />
+      )}
+      {watched.length > 0 && <CameraSheet cameras={watched} t={t} getHass={getHass} onClose={close} />}
       {room && <RoomSheet room={room} language={hass.language} {...sheet} />}
+      <Bar label={t.actions} items={items} active={open?.panel ?? null} onPick={pick} />
     </div>
   );
 }

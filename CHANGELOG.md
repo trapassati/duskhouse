@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.3
+
+Gates and cameras.
+
+- Choose a driveway gate and a pedestrian gate in the options. Covers show whether they are open; locks, buttons, switches and scripts send an impulse.
+- Cameras on the page as stills, and live when you open them.
+- A bar at the bottom for cameras, gates, lights and settings.
+- The temperature of a room comes from its thermostat before other climate devices.
+
 ## 0.0.2
 
 Rooms and lights.

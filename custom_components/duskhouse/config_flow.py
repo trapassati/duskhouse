@@ -19,10 +19,28 @@ from homeassistant.helpers.selector import (
     EntitySelectorConfig,
 )
 
-from .const import CONF_OUTDOOR_TEMPERATURE, CONF_WEATHER, DOMAIN, PANEL_TITLE
+from .const import (
+    CONF_GATE,
+    CONF_OUTDOOR_TEMPERATURE,
+    CONF_PEDESTRIAN_GATE,
+    CONF_WEATHER,
+    DOMAIN,
+    PANEL_TITLE,
+)
+
+# What can open a gate. All but covers are used as an impulse.
+GATE_SELECTOR = EntitySelector(
+    EntitySelectorConfig(
+        filter=EntityFilterSelectorConfig(
+            domain=["cover", "lock", "button", "input_button", "switch", "script"]
+        )
+    )
+)
 
 OPTIONS_SCHEMA = probatio.Schema(
     {
+        probatio.Optional(CONF_GATE): GATE_SELECTOR,
+        probatio.Optional(CONF_PEDESTRIAN_GATE): GATE_SELECTOR,
         probatio.Optional(CONF_WEATHER): EntitySelector(
             EntitySelectorConfig(filter=EntityFilterSelectorConfig(domain="weather"))
         ),
@@ -58,7 +76,7 @@ class DuskhouseConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class DuskhouseOptionsFlow(OptionsFlow):
-    """Choose where weather and temperature come from."""
+    """Choose the gates and where the weather comes from."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
