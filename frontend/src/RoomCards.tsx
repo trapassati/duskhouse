@@ -1,13 +1,14 @@
 import { createElement, memo, useState } from "react";
 import { isDanger, type Alert } from "./alerts";
 import { AlertPill, look } from "./AlertsSheet";
-import { ClimateRows, Fan, PanelLinks } from "./ClimateRows";
+import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
+import { FanRow, ShadeRow } from "./DeviceRows";
 import { Dimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { NOTE, PlayerCard } from "./PlayerViews";
-import { colorCall, colorOf, swatchesFor, type Call, type Light, type Opening, type Room } from "./rooms";
+import { colorCall, colorOf, controlsOf, swatchesFor, type Call, type Light, type Opening, type Room } from "./rooms";
 import { Sheet } from "./Sheet";
 import type { Hass } from "./types";
 
@@ -71,6 +72,7 @@ export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, la
           const dims = room.lights.some((light) => light.dims);
           const alert = alerts.find((alert) => alert.room === room.id && room.id !== "");
           const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
+          const blows = room.fans.find(({ on }) => on);
           const open = room.openings.find(({ open }) => open);
           const face = (level: number) => (
             <>
@@ -97,6 +99,7 @@ export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, la
                   {open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />}
                   {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
                   {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
+                  {!fan && blows && <Spinner on share={(blows.speed ?? 50) / 100} size={19} />}
                   {level > 0 && dims ? `${level}%` : ""}
                 </span>
               </span>
@@ -207,8 +210,7 @@ interface SheetProps {
 }
 
 export function RoomSheet({ room, language, getHass, t, onCall, onClose, onSetup, onVisit }: SheetProps & { room: Room; language: string; getHass: () => Hass }) {
-  const controls = room.lights.length + room.climates.length + room.players.length;
-  const bare = controls + room.openings.length + Object.keys(room.readings).length === 0;
+  const bare = controlsOf(room) + room.openings.length + Object.keys(room.readings).length === 0;
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
   return (
@@ -239,6 +241,16 @@ export function RoomSheet({ room, language, getHass, t, onCall, onClose, onSetup
             onCall={onCall}
           />
           <PanelLinks climates={room.climates} t={t} onVisit={onVisit} />
+        </div>
+      )}
+      {room.shades.length + room.fans.length > 0 && (
+        <div className="mt-5 flex flex-col gap-2.5">
+          {room.shades.map((shade) => (
+            <ShadeRow key={shade.id} shade={shade} t={t} onCall={onCall} />
+          ))}
+          {room.fans.map((fan) => (
+            <FanRow key={fan.id} fan={fan} t={t} onCall={onCall} />
+          ))}
         </div>
       )}
       {room.players.length > 0 && (

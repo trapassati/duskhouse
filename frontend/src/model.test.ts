@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { alarmsOf, setAlarm } from "./alarms";
 import { alertsOf, hideAlert } from "./alerts";
 import { gateService, gatesOf, openersOf } from "./gates";
 import { dayFrom, liveOf, metersOf, readDay } from "./energy";
@@ -12,6 +13,7 @@ import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
 import { changePrefs, orderOf, readPrefs } from "./prefs";
 import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { readSeries, scaleOf, seriesFrom } from "./readings";
+import { shadeCall, shadeOf } from "./shades";
 import { planScene, shownScenes, wantOf, type SceneConfig } from "./scenes";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 import type { Hass } from "./types";
@@ -205,13 +207,13 @@ describe("writing the areas", () => {
 
   it("creates the missing room and puts everything back", async () => {
     const hass = pretendHome();
-    const before = roomsOf(hass);
+    const before = roomsOf(hass, null, ["cover.gate"]);
     let own: OwnRooms | null = null;
     const kept = (next: OwnRooms) => (own = next);
     await saveRooms(hass, null, { "light.porch": "room:porch", "light.desk": null }, { "room:porch": { name: "Porch" } }, kept);
-    expect(roomsOf(hass, own).map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Kitchen", "Living room", "Porch"]);
+    expect(roomsOf(hass, own, ["cover.gate"]).map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Kitchen", "Living room", "Porch", "Study"]);
     await undoRooms(hass, own!, kept);
-    expect(roomsOf(hass, own)).toEqual(before);
+    expect(roomsOf(hass, own, ["cover.gate"])).toEqual(before);
   });
 });
 
@@ -394,6 +396,54 @@ describe("the air of the rooms", () => {
   });
 });
 
+describe("shutters, fans and alarms", () => {
+  const cover = (attributes: Record<string, unknown>, state = "open") => shadeOf({ entity_id: "cover.x", state, attributes });
+
+  it("puts shades and fans in their rooms, but never a gate", () => {
+    const hass = pretendHome();
+    hass.states["cover.garage"] = { entity_id: "cover.garage", state: "closed", attributes: { device_class: "garage" } };
+    const rooms = roomsOf(hass, null, ["cover.gate"]);
+    expect(rooms.flatMap(({ shades }) => shades.map(({ id }) => id))).toEqual(["cover.shutter", "cover.blind"]);
+    expect(rooms.flatMap(({ fans }) => fans.map(({ id }) => id))).toEqual(["fan.desk"]);
+  });
+
+  it("offers only the ways a shade can still move", () => {
+    expect(cover({ supported_features: 15, current_position: 100 }).can).toMatchObject({ open: false, close: true, position: true });
+    expect(cover({ supported_features: 3 }, "closed").can).toMatchObject({ open: true, close: false, stop: false, position: false });
+    expect(cover({ supported_features: 3, assumed_state: true }, "closed").can).toMatchObject({ open: true, close: true });
+    const pergola = cover({ supported_features: 240, current_tilt_position: 60 });
+    expect(shadeCall(pergola, "close").service).toBe("close_cover_tilt");
+    expect(pergola.can).toMatchObject({ open: true, close: true, stop: true, position: false, tilt: true });
+  });
+
+  it("knows the alarm and passes the code only when there is one", async () => {
+    const hass = pretendHome();
+    hass.states["alarm_control_panel.b"] = { entity_id: "alarm_control_panel.b", state: "triggered", attributes: { supported_features: 0 } };
+    expect(alarmsOf(hass).map(({ id, code, modes }) => [id, code, modes])).toEqual([
+      ["alarm_control_panel.b", null, []],
+      ["alarm_control_panel.home", "number", ["away", "home", "night"]],
+    ]);
+    expect(alertsOf(hass, [], null)[0]).toMatchObject({ kind: "intrusion", id: "alarm_control_panel.b" });
+    const sent: unknown[] = [];
+    hass.callService = async (...message) => sent.push(message);
+    await setAlarm(hass, "x", "away", "");
+    await setAlarm(hass, "x", "disarm", "1234");
+    expect(sent).toEqual([
+      ["alarm_control_panel", "alarm_arm_away", {}, { entity_id: ["x"] }],
+      ["alarm_control_panel", "alarm_disarm", { code: "1234" }, { entity_id: ["x"] }],
+    ]);
+  });
+
+  it("moves shades in a scene only if asked, and puts them back where they were", () => {
+    const rooms = roomsOf(pretendHome(), null, ["cover.gate"]);
+    expect(planScene({}, "night", rooms)).toMatchObject({ shades: 0, fans: 0 });
+    const plan = planScene({ wants: { away: { "cover.shutter": "close" } } }, "away", rooms);
+    expect(plan).toMatchObject({ shades: 1, fans: 1 });
+    expect(plan.undo).toContainEqual({ domain: "cover", service: "set_cover_position", data: { position: 60 }, ids: ["cover.shutter"] });
+    expect(plan.undo).toContainEqual({ domain: "fan", service: "turn_on", data: { percentage: 50 }, ids: ["fan.desk"] });
+  });
+});
+
 describe("windows and doors", () => {
   it("are in their rooms, the open ones first, and make no card without a room", () => {
     const hass = pretendHome();
@@ -401,7 +451,7 @@ describe("windows and doors", () => {
     delete hass.states["light.porch"];
     hass.states["binary_sensor.attic"] = { entity_id: "binary_sensor.attic", state: "on", attributes: { device_class: "window" } };
     hass.states["binary_sensor.a"] = { entity_id: "binary_sensor.a", state: "off", attributes: { device_class: "window" } };
-    const rooms = roomsOf(hass, { entities: { "binary_sensor.a": "living" } });
+    const rooms = roomsOf(hass, { entities: { "binary_sensor.a": "living" } }, ["cover.gate"]);
     expect(rooms.find(({ id }) => id === "living")?.openings.map(({ id, open }) => [id, open])).toEqual([
       ["binary_sensor.balcony", true],
       ["binary_sensor.a", false],

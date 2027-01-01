@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { AlarmSheet, alarmSays, shieldOf } from "./AlarmSheet";
+import { alarmsOf } from "./alarms";
 import { alertsOf, canHide, hideAlert } from "./alerts";
 import { AlertsSheet } from "./AlertsSheet";
 import { readOwnRooms, skipRooms } from "./areas";
@@ -8,6 +10,7 @@ import { camerasOf } from "./cameras";
 import { ClimateSheet, THERMOMETER } from "./ClimateRows";
 import { liveOf, readSources, type Source } from "./energy";
 import { Customize } from "./Customize";
+import { ShadesSheet } from "./DeviceRows";
 import { BOLT, EnergySheet, watts } from "./EnergySheet";
 import { FirstRun } from "./FirstRun";
 import { GateSheet } from "./GateSheet";
@@ -55,7 +58,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "shades" | "alarm" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -105,7 +108,8 @@ export function App({ hass, narrow, config }: Props) {
   const gates = gatesOf(hass, config);
   // A switch that opens a gate must never go with the lights.
   const lights = own?.lights?.filter((id) => !gates.some((gate) => gate.id === id));
-  const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own && { ...own, lights }));
+  const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own && { ...own, lights }, gates.map(({ id }) => id)));
+  const alarms = alarmsOf(hass);
   const weather = outdoors(hass, config);
   // Undefined until Home Assistant answers, so that nothing hidden flashes.
   const [prefs, setPrefs] = useState<Prefs>();
@@ -139,6 +143,7 @@ export function App({ hass, narrow, config }: Props) {
       : orderOf(home).filter((block) => present[block] && (block === "rooms" || shows(block)));
   const has: Part[] = [
     ...(live ? (["energy"] as const) : []),
+    ...(alarms.length ? (["alarm"] as const) : []),
     ...(gates.length ? (["gates"] as const) : []),
     ...(present.scenes ? (["scenes"] as const) : []),
     ...(rooms.some(({ players }) => players.length > 0) ? (["music"] as const) : []),
@@ -223,11 +228,11 @@ export function App({ hass, narrow, config }: Props) {
       const ok = await send([{ service: "turn_on", data: {}, ids: [scene.id] }]);
       return setNotice({ text: (ok ? t.sceneStarted : t.sceneFailed)(scene.name) });
     }
-    const { calls, undo, lightsOff, lightsOn, climates, players } = planScene(scenes ?? {}, scene, rooms);
+    const { calls, undo, ...count } = planScene(scenes ?? {}, scene, rooms);
     const name = t.scene[scene];
     const ok = await send(calls);
     setNotice({
-      text: ok ? t.sceneDone(name, lightsOff, lightsOn, climates, players) : t.sceneFailed(name),
+      text: ok ? t.sceneDone(name, count) : t.sceneFailed(name),
       onUndo: undo.length
         ? async () => {
             setNotice(null);
@@ -341,6 +346,16 @@ export function App({ hass, narrow, config }: Props) {
                   <Icon path="M9 6l6 6-6 6" size={16} />
                 </button>
               )}
+              {alarms.length > 0 && shows("alarm") && (
+                <button
+                  onClick={() => show({ panel: "alarm" })}
+                  className="-mb-2 flex min-h-11 items-center gap-2 text-base font-medium"
+                >
+                  <Icon path={shieldOf(alarms[0])} size={18} />
+                  {t.alarmLine(alarmSays(alarms[0], t))}
+                  <Icon path="M9 6l6 6-6 6" size={16} />
+                </button>
+              )}
               {gates.length > 0 && shows("gates") && (
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   {gates.map(({ kind }, i) => (
@@ -399,6 +414,8 @@ export function App({ hass, narrow, config }: Props) {
           onAlerts={() => deeper({ panel: "alerts" })}
           onRooms={hass.user?.is_admin ? () => deeper({ panel: "setup" }) : undefined}
           onMusic={rooms.some(({ players }) => players.length > 0) ? () => deeper({ panel: "music" }) : undefined}
+          onShades={rooms.some(({ shades }) => shades.length > 0) ? () => deeper({ panel: "shades" }) : undefined}
+          onAlarm={alarms.length > 0 ? () => deeper({ panel: "alarm" }) : undefined}
           onScenes={hass.user?.is_admin && scenes && (rooms.length > 0 || ownScenes(hass).length > 0) ? () => deeper({ panel: "scenes" }) : undefined}
           onOrder={hass.user?.is_admin && rooms.length > 1 ? () => deeper({ panel: "order" }) : undefined}
           onGuide={hass.user?.is_admin ? () => deeper({ panel: "guide" }) : undefined}
@@ -449,6 +466,10 @@ export function App({ hass, narrow, config }: Props) {
         />
       )}
       {open?.panel === "music" && <MusicSheet rooms={rooms} t={t} onCall={call} onVisit={visit} onClose={close} />}
+      {open?.panel === "shades" && (
+        <ShadesSheet rooms={rooms} nameOf={(room) => roomName(room, t)} t={t} onCall={call} onClose={close} />
+      )}
+      {open?.panel === "alarm" && alarms.length > 0 && <AlarmSheet alarms={alarms} getHass={getHass} t={t} onClose={close} />}
       {open?.panel === "scenes" && scenes && (
         <SceneSetup
           config={scenes}

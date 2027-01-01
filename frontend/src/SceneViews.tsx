@@ -117,7 +117,13 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
               ["off", t.sceneOff],
               ["on", t.sceneOn],
             ]
-          : device.kind === "player"
+          : device.kind === "shade"
+            ? [
+                ["leave", t.sceneLeave],
+                ["open", t.shadeDo.open],
+                ["close", t.shadeDo.close],
+              ]
+          : device.kind === "player" || device.kind === "fan"
             ? [["leave", t.sceneLeave], ...(device.can.turnOff ? [["off", t.sceneOff]] : [])]
             : [
               ["leave", t.sceneLeave],
@@ -149,7 +155,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
         {failure}
         <p className="px-1.5 text-[15px]">{t.sceneHint}</p>
         {rooms.map((room) => {
-          const rows = [...room.lights, ...room.climates, ...room.players].map(row).filter(Boolean);
+          const rows = [...room.lights, ...room.climates, ...room.shades, ...room.fans, ...room.players].map(row).filter(Boolean);
           return (
             rows.length > 0 && (
               <section key={room.id}>

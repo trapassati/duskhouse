@@ -3,7 +3,7 @@ import { changePrefs, type Prefs } from "./prefs";
 import { areaOf, type Room } from "./rooms";
 import type { EntityState, Hass } from "./types";
 
-export type AlertKind = "smoke" | "monoxide" | "gas" | "water" | "air" | "window" | "filter" | "battery";
+export type AlertKind = "intrusion" | "smoke" | "monoxide" | "gas" | "water" | "air" | "window" | "filter" | "battery";
 
 export interface Alert {
   /** The device that says it. */
@@ -18,10 +18,10 @@ export interface Alert {
 }
 
 /** From the most urgent. */
-const ORDER: AlertKind[] = ["smoke", "monoxide", "gas", "water", "air", "window", "filter", "battery"];
-export const isDanger = (kind: AlertKind): boolean => ORDER.indexOf(kind) < 4;
+const ORDER: AlertKind[] = ["intrusion", "smoke", "monoxide", "gas", "water", "air", "window", "filter", "battery"];
+export const isDanger = (kind: AlertKind): boolean => ORDER.indexOf(kind) < 5;
 /** Nobody should silence these for good. */
-export const canHide = (kind: AlertKind): boolean => ORDER.indexOf(kind) > 2;
+export const canHide = (kind: AlertKind): boolean => ORDER.indexOf(kind) > 3;
 
 /** CO2 in ppm from which the air of a room is stale. */
 export const STALE = 1500;
@@ -62,6 +62,7 @@ function kindOf(state: EntityState, condition: Condition | null): AlertKind | nu
     const kind = state.state === "on" ? ON[type] : undefined;
     return !kind || (kind === "window" && !WET.includes(condition)) ? null : kind;
   }
+  if (id.startsWith("alarm_control_panel.")) return state.state === "triggered" ? "intrusion" : null;
   if (!id.startsWith("sensor.")) return null;
   const value = Number.parseFloat(state.state);
   if (type === "carbon_dioxide") return value >= STALE ? "air" : null;

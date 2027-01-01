@@ -130,6 +130,15 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   add("media_player.gone", "unavailable", { friendly_name: "Old speaker", supported_features: 0 });
   add("scene.film", "unknown", { friendly_name: "Film" });
   add("lock.intercom", "locked", { supported_features: 0 }, { area_id: "living" });
+  add("cover.shutter", "open", { friendly_name: "Shutter", device_class: "shutter", supported_features: 15, current_position: 60 }, { area_id: "bedroom" });
+  add("cover.blind", "open", { friendly_name: "Blind", device_class: "blind", supported_features: 255, current_position: 100, current_tilt_position: 40 }, { area_id: "study" });
+  add(
+    "fan.desk",
+    "on",
+    { friendly_name: "Fan", supported_features: 63, percentage: 50, percentage_step: 25, preset_modes: ["auto", "sleep"], preset_mode: null, oscillating: true, direction: "forward" },
+    { area_id: "study" },
+  );
+  add("alarm_control_panel.home", "armed_night", { friendly_name: "Alarm", supported_features: 7, code_format: "number", code_arm_required: false });
   add("cover.gate", "closed", { supported_features: 11 });
   const view = (sky: string, ground: string) =>
     `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><path d="M0 0h320v180H0z" fill="${sky}"/><path d="M0 84l70-26 80 22 80-30 90 28v102H0z" fill="#3D4A9C"/><path d="M0 118h320v62H0z" fill="${ground}"/><path d="M130 118h60l60 62H70z" fill="#A7B1E4"/></svg>`)}#`;
@@ -235,7 +244,25 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     },
     connection: { subscribeMessage: () => Promise.reject(new Error("Not in the pretend home")) },
     async callService(domain, service, data = {}, target) {
-      if (domain === "cover") {
+      const put = (id: string, state: string, attributes: Record<string, unknown> = {}) => {
+        hass.states = { ...hass.states, [id]: { ...hass.states[id], state, attributes: { ...hass.states[id].attributes, ...attributes } } };
+        onChange?.(hass);
+      };
+      if (domain === "alarm_control_panel") {
+        if (service === "alarm_disarm" && data.code !== "1234") throw new Error("Wrong code");
+        put(target!.entity_id[0], service === "alarm_disarm" ? "disarmed" : service.replace("alarm_arm", "armed"));
+      }
+      if (domain === "fan") {
+        const { percentage, preset_mode, oscillating, direction } = data;
+        const attributes = Object.fromEntries(Object.entries({ percentage, preset_mode, oscillating, direction }).filter(([, value]) => value !== undefined));
+        put(target!.entity_id[0], service === "turn_off" ? "off" : "on", attributes);
+      }
+      if (domain === "cover" && target!.entity_id[0] !== "cover.gate") {
+        for (const id of target!.entity_id) {
+          const at = (service === "open_cover" ? 100 : service === "close_cover" ? 0 : (data.position ?? hass.states[id].attributes.current_position)) as number;
+          put(id, at ? "open" : "closed", { current_position: at, ...(data.tilt_position !== undefined && { current_tilt_position: data.tilt_position }) });
+        }
+      } else if (domain === "cover") {
         const id = target!.entity_id[0];
         const to = (state: string) => {
           hass.states = { ...hass.states, [id]: { ...hass.states[id], state } };

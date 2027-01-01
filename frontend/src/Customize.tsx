@@ -44,7 +44,7 @@ export function Customize({ home, rooms, has, t, onChange, onClose }: Props) {
       </p>
       <h2 className={title}>{t.topOfPage}</h2>
       <ul className="flex flex-col gap-2">
-        {(["energy", "gates", "effects"] as const)
+        {(["energy", "alarm", "gates", "effects"] as const)
           .filter((id) => has.includes(id))
           .map((id) => (
             <li key={id} className="flex min-h-14 items-center rounded-[20px] bg-white/12 pl-4">

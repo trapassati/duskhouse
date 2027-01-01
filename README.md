@@ -13,6 +13,7 @@
 - The windows of the house light up with the lights of your rooms, in their colour and brightness.
 - Each room has a card: tap it to switch its lights, drag it to dim them, open it for each light and its colour.
 - Thermostats and ventilation units are in their rooms, and together in one panel.
+- Shutters, blinds and fans are in their rooms. The alarm is one tap away, with its code.
 - Each room has charts of its temperature, humidity and CO₂, and tells which windows and doors are open.
 - The energy of the home, now and today, with sun, battery and grid as set in the energy dashboard.
 - Each person chooses what the page shows and in which order.

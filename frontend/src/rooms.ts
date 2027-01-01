@@ -1,7 +1,9 @@
 import { climateOf, setsTemperature, type Climate } from "./climate";
+import { fanOf, type FanDevice } from "./fans";
 import { playerOf, type Player } from "./players";
 import { WARM, type Glow } from "./model";
 import { readingsOf, type Readings } from "./readings";
+import { isShade, shadeOf, type Shade } from "./shades";
 import type { EntityState, Hass } from "./types";
 
 export interface Light {
@@ -36,6 +38,8 @@ export interface Room {
   lights: Light[];
   climates: Climate[];
   players: Player[];
+  shades: Shade[];
+  fans: FanDevice[];
   /** The open ones first. */
   openings: Opening[];
   readings: Readings;
@@ -81,7 +85,7 @@ function lightOf(state: EntityState): Light {
   };
 }
 
-const KINDS = ["light.", "climate.", "switch.", "media_player."];
+const KINDS = ["light.", "climate.", "switch.", "media_player.", "fan."];
 export const isSwitch = (id: string): boolean => id.startsWith("switch.");
 
 const OPENINGS = ["window", "door", "opening", "garage_door"];
@@ -100,7 +104,7 @@ function openingOf({ entity_id: id, state, attributes }: EntityState): Opening {
 /** The devices that can have a room. Those set up in YAML have no entry. */
 export const placeable = (hass: Hass): EntityState[] =>
   Object.keys(hass.states)
-    .filter((id) => KINDS.some((kind) => id.startsWith(kind)) || isOpening(hass.states[id]))
+    .filter((id) => KINDS.some((kind) => id.startsWith(kind)) || isShade(hass.states[id]) || isOpening(hass.states[id]))
     // Status LEDs and the like carry a category: they do not light a room.
     .filter((id) => !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
     .map((id) => hass.states[id]);
@@ -127,24 +131,34 @@ export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string)
 /**
  * The areas that have devices or measure their air, in the chosen
  * order and then by name, so a window of the house always belongs to the same room. The lights without an
- * area come last, in a room with an empty id, so that none goes missing.
+ * area come last, in a room with an empty id, so that none goes missing. `gates` are not among the shades.
  */
-export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
+export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = []): Room[] {
   const lights = new Map<string, EntityState[]>();
   const climates = new Map<string, EntityState[]>();
   const players = new Map<string, EntityState[]>();
   const openings = new Map<string, EntityState[]>();
+  const shades = new Map<string, EntityState[]>();
+  const fans = new Map<string, EntityState[]>();
+  const kinds: Record<string, Map<string, EntityState[]>> = {
+    climate: climates,
+    media_player: players,
+    binary_sensor: openings,
+    cover: shades,
+    fan: fans,
+  };
   for (const state of placeable(hass)) {
     const id = state.entity_id;
-    const kind = id.startsWith("climate.") ? climates : id.startsWith("media_player.") ? players : isOpening(state) ? openings : lights;
+    if (gates.includes(id)) continue;
+    const kind = kinds[id.split(".")[0]] ?? lights;
     const key = roomOf(hass, own, id);
     // Players come and go, and many are never given a room: those would only be in the way.
     if (kind === players && key === "" && ["unavailable", "unknown"].includes(state.state)) continue;
     if (key !== null) kind.set(key, [...(kind.get(key) ?? []), state]);
   }
 
-  // A group of lights that are all listed would count them twice.
-  const listed = new Set([...lights.values()].flat().map((state) => state.entity_id));
+  // A group whose members are all listed would count them twice.
+  const listed = new Set([lights, shades, fans].flatMap((kind) => [...kind.values()].flat()).map((state) => state.entity_id));
   const isGroup = ({ attributes: { entity_id: members } }: EntityState) =>
     Array.isArray(members) && members.length > 0 && members.every((id) => listed.has(id));
 
@@ -170,6 +184,14 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
       players: (players.get(id) ?? [])
         .map((state) => playerOf(hass, state))
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
+      shades: (shades.get(id) ?? [])
+        .filter((state) => !isGroup(state))
+        .map(shadeOf)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
+      fans: (fans.get(id) ?? [])
+        .filter((state) => !isGroup(state))
+        .map((state) => fanOf(hass, state))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
       openings: (openings.get(id) ?? [])
         .map(openingOf)
         .sort(
@@ -191,12 +213,16 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
       .sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
     room(""),
   ].filter(
-    ({ id, lights, climates, players, openings, readings }) =>
-      lights.length + climates.length + players.length > 0 ||
+    (room) =>
+      controlsOf(room) > 0 ||
       // A window or a sensor without a room does not need a card of its own.
-      (id !== "" && (openings.length > 0 || Object.values(readings).some(({ value }) => value !== null))),
+      (room.id !== "" && (room.openings.length > 0 || Object.values(room.readings).some(({ value }) => value !== null))),
   );
 }
+
+/** How many devices of a room can be controlled. */
+export const controlsOf = ({ lights, climates, players, shades, fans }: Room): number =>
+  lights.length + climates.length + players.length + shades.length + fans.length;
 
 /** The brightness of some lights together: dimmable ones decide, if any is on. */
 export function levelOf(lights: Light[]): number {

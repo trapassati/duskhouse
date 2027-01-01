@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+Shutters, blinds, fans and the alarm.
+
+- Shutters, blinds, curtains and awnings are in their rooms, with position and tilt where they have them. **More > Shutters and blinds** has all of them, and opens or closes them together. Gates and garage doors stay out: choose those as gates.
+- Fans are in their rooms, with speed, modes, swing and direction.
+- The alarm is on the page, under the energy: arm and disarm it with its code, which is never kept. An alarm that goes off is the first of the alerts.
+- **Leaving home** also turns off the fans. Shutters and blinds move in a scene only if you choose it, under **More > Quick scenes**.
+
 ## 0.7.0
 
 Charts, windows and doors in the rooms.

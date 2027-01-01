@@ -4,7 +4,7 @@ import type { Hass } from "./types";
 export const BLOCKS = ["scenes", "music", "rooms", "cameras"] as const;
 export type Block = (typeof BLOCKS)[number];
 /** What can be hidden. The rooms stay, as the alerts are beside them; each can be hidden by itself. */
-export type Part = "energy" | "gates" | Exclude<Block, "rooms"> | "effects";
+export type Part = "energy" | "alarm" | "gates" | Exclude<Block, "rooms"> | "effects";
 
 /** How a person wants the page. Only what differs from the usual is kept. */
 export interface HomePrefs {

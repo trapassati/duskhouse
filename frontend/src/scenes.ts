@@ -1,15 +1,17 @@
 import type { Climate } from "./climate";
+import { fanCall, type FanDevice } from "./fans";
 import { playerCall, type Player } from "./players";
 import type { Call, Light, Room } from "./rooms";
+import { moveShade, shadeCall, type Shade } from "./shades";
 import type { Hass } from "./types";
 
 export const SCENES = ["night", "away", "home"] as const;
 export type SceneKind = (typeof SCENES)[number];
 
-export type Device = Light | Climate | Player;
+export type Device = Light | Climate | Player | Shade | FanDevice;
 
 /** What a scene does with a device: a climate device can also go to a mode. */
-export type Want = "leave" | "on" | "off" | `mode:${string}`;
+export type Want = "leave" | "on" | "off" | "open" | "close" | `mode:${string}`;
 
 /** What people changed; the rest follows the defaults, also for devices that are added later. */
 export interface SceneConfig {
@@ -44,6 +46,9 @@ export function defaultWant(kind: SceneKind, device: Device): Want {
   if (isLight(device)) return kind === "home" ? "leave" : "off";
   // Music stops when nobody is there; at night someone may fall asleep with it.
   if (device.kind === "player") return kind === "away" && device.can.turnOff ? "off" : "leave";
+  if (device.kind === "fan") return kind === "away" && device.can.turnOff ? "off" : "leave";
+  // What moves by motor moves only if someone asked for it.
+  if (device.kind === "shade") return "leave";
   const { all } = modesOf(device);
   for (const mode of MODES[kind]) {
     const found = all.find(({ id }) => id.toLowerCase() === mode);
@@ -56,7 +61,8 @@ export function wantOf(config: SceneConfig, kind: SceneKind, device: Device): Wa
   return (config.wants?.[kind]?.[device.id] as Want | undefined) ?? defaultWant(kind, device);
 }
 
-const devicesOf = (rooms: Room[]): (Device)[] => rooms.flatMap(({ lights, climates, players }) => [...lights, ...climates, ...players]);
+const devicesOf = (rooms: Room[]): Device[] =>
+  rooms.flatMap(({ lights, climates, players, shades, fans }) => [...lights, ...climates, ...players, ...shades, ...fans]);
 
 /** The scenes to show: those that are not hidden and have something to do. */
 export const shownScenes = (config: SceneConfig, rooms: Room[]): SceneKind[] =>
@@ -64,14 +70,20 @@ export const shownScenes = (config: SceneConfig, rooms: Room[]): SceneKind[] =>
     (kind) => !config.hidden?.includes(kind) && devicesOf(rooms).some((device) => wantOf(config, kind, device) !== "leave"),
   );
 
-export interface ScenePlan {
-  calls: Call[];
-  /** Puts back what the calls change. */
-  undo: Call[];
+/** How many devices a scene changes. */
+export interface SceneCount {
   lightsOff: number;
   lightsOn: number;
   climates: number;
   players: number;
+  fans: number;
+  shades: number;
+}
+
+export interface ScenePlan extends SceneCount {
+  calls: Call[];
+  /** Puts back what the calls change. */
+  undo: Call[];
 }
 
 /**
@@ -85,6 +97,8 @@ export function planScene(config: SceneConfig, kind: SceneKind, rooms: Room[]): 
   const undo: Call[] = [];
   let climates = 0;
   let players = 0;
+  let fans = 0;
+  let shades = 0;
   for (const device of devicesOf(rooms)) {
     const want = wantOf(config, kind, device);
     if (want === "leave" || !device.available) continue;
@@ -98,6 +112,22 @@ export function planScene(config: SceneConfig, kind: SceneKind, rooms: Room[]): 
       players += 1;
       calls.push(playerCall(device.id, "turn_off"));
       if (device.can.turnOn) undo.push(playerCall(device.id, "turn_on"));
+      continue;
+    }
+    if (device.kind === "fan") {
+      if (want !== "off" || !device.on || !device.can.turnOff) continue;
+      fans += 1;
+      calls.push(fanCall(device.id, "turn_off"));
+      if (device.can.turnOn) undo.push(fanCall(device.id, "turn_on", device.speed ? { percentage: device.speed } : {}));
+      continue;
+    }
+    if (device.kind === "shade") {
+      if ((want !== "open" && want !== "close") || !device.can[want]) continue;
+      shades += 1;
+      calls.push(shadeCall(device, want));
+      if (device.can.position && device.position !== null) undo.push(moveShade(device.id, device.position));
+      else if (device.state === "open" || device.state === "closed")
+        undo.push(shadeCall(device, device.state === "open" ? "open" : "close"));
       continue;
     }
     if (!device.on || !want.startsWith("mode:")) continue;
@@ -124,7 +154,7 @@ export function planScene(config: SceneConfig, kind: SceneKind, rooms: Room[]): 
   if (plain.length) undo.unshift({ service: "turn_on", data: {}, ids: ids(plain) });
   for (const light of off.filter(({ dims }) => dims))
     undo.unshift({ service: "turn_on", data: { brightness_pct: light.level }, ids: [light.id] });
-  return { calls, undo, lightsOff: off.length, lightsOn: on.length, climates, players };
+  return { calls, undo, lightsOff: off.length, lightsOn: on.length, climates, players, fans, shades };
 }
 
 /** The scenes and scripts of Home Assistant, by name. */

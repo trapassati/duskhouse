@@ -1,8 +1,9 @@
+import type { AlarmState, ArmMode } from "./alarms";
 import type { AlertKind } from "./alerts";
 import type { Condition } from "./model";
 import type { Part } from "./prefs";
 import type { GateKind } from "./gates";
-import type { SceneKind } from "./scenes";
+import type { SceneCount, SceneKind } from "./scenes";
 import type { Swatch } from "./rooms";
 
 const en = {
@@ -128,6 +129,7 @@ const en = {
   asUsual: "Put everything back as it was",
   parts: {
     energy: "Energy",
+    alarm: "Alarm",
     gates: "Gate buttons",
     effects: "Weather effects",
     scenes: "Quick scenes",
@@ -147,13 +149,15 @@ const en = {
   browseMedia: "Choose what to play",
   scenes: "Quick scenes",
   scene: { night: "Night", away: "Leaving home", home: "Back home" } satisfies Record<SceneKind, string>,
-  sceneDone: (name: string, off: number, on: number, climates: number, players: number) => {
+  sceneDone: (name: string, { lightsOff: off, lightsOn: on, climates, players, fans, shades }: SceneCount) => {
     const lights = (n: number) => (n === 1 ? "1 light" : `${n} lights`);
     const parts = [
       off && `${lights(off)} turned off`,
       on && `${lights(on)} turned on`,
       climates && (climates === 1 ? "1 climate device set" : `${climates} climate devices set`),
       players && (players === 1 ? "1 player turned off" : `${players} players turned off`),
+      fans && (fans === 1 ? "1 fan turned off" : `${fans} fans turned off`),
+      shades && (shades === 1 ? "1 shutter or blind moved" : `${shades} shutters and blinds moved`),
     ].filter(Boolean);
     return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: nothing to change`;
   },
@@ -174,6 +178,7 @@ const en = {
   alerts: "Alerts",
   alertCount: (n: number) => `${n} alerts`,
   alert: {
+    intrusion: "The alarm is going off",
     smoke: "Smoke",
     monoxide: "Carbon monoxide",
     gas: "Gas",
@@ -193,11 +198,47 @@ const en = {
           : "",
   noAlerts: "All is well at home.",
   alertsHint:
-    "You are told about smoke, gas, water leaks, stale air, windows open in the rain or snow, filters to clean and low batteries, if you have sensors for them. They show only here: no notification is sent.",
+    "You are told about an alarm that goes off, smoke, gas, water leaks, stale air, windows open in the rain or snow, filters to clean and low batteries, if you have sensors for them. They show only here: no notification is sent.",
   hideAlert: "Stop telling me",
   hiddenAlerts: "You are not told about",
   showAlert: "Tell me again",
   alertNotSaved: "Home Assistant did not save the choice. Try again.",
+  shades: "Shutters and blinds",
+  shadeIs: { open: "Open", closed: "Closed", opening: "Opening", closing: "Closing" },
+  shadeDo: { open: "Open", stop: "Stop", close: "Close" },
+  allShades: { open: "Open all", close: "Close all" },
+  positionOf: (name: string) => `How open, ${name}`,
+  tilt: "Tilt",
+  tiltOf: (name: string) => `Tilt, ${name}`,
+  noMode: "Mode",
+  swings: "Swing",
+  reversed: "Reverse",
+  alarm: "Alarm",
+  alarmLine: (says: string) => `Alarm: ${says.toLowerCase()}`,
+  alarmIs: {
+    triggered: "Going off",
+    pending: "About to go off",
+    arming: "Arming",
+    disarming: "Disarming",
+    armed_away: "Armed, nobody home",
+    armed_vacation: "Armed for the holidays",
+    armed_night: "Armed for the night",
+    armed_home: "Armed, someone home",
+    armed_custom_bypass: "Armed in part",
+    disarmed: "Disarmed",
+  } satisfies Record<AlarmState, string>,
+  armTo: {
+    away: "Arm, nobody home",
+    home: "Arm, staying home",
+    night: "Arm for the night",
+    vacation: "Arm for the holidays",
+    custom_bypass: "Arm in part",
+  } satisfies Record<ArmMode, string>,
+  disarm: "Disarm",
+  alarmCode: "Code",
+  eraseDigit: "Delete the last digit",
+  alarmRefusedCode: "The alarm did not accept it. Check the code and try again.",
+  alarmRefused: "The alarm did not accept it. Try again.",
   charts: "Air of the room",
   period: "Period",
   periods: { day: "24 hours", week: "7 days" },
@@ -401,6 +442,7 @@ const it: Strings = {
   asUsual: "Rimetti tutto com'era",
   parts: {
     energy: "Consumi",
+    alarm: "Allarme",
     gates: "Pulsanti dei cancelli",
     effects: "Effetti del meteo",
     scenes: "Scene rapide",
@@ -420,12 +462,14 @@ const it: Strings = {
   browseMedia: "Scegli che cosa ascoltare",
   scenes: "Scene rapide",
   scene: { night: "Notte", away: "Esco di casa", home: "Sono a casa" },
-  sceneDone: (name, off, on, climates, players) => {
+  sceneDone: (name, { lightsOff: off, lightsOn: on, climates, players, fans, shades }) => {
     const parts = [
       off && (off === 1 ? "1 luce spenta" : `${off} luci spente`),
       on && (on === 1 ? "1 luce accesa" : `${on} luci accese`),
       climates && (climates === 1 ? "1 dispositivo del clima impostato" : `${climates} dispositivi del clima impostati`),
       players && (players === 1 ? "1 lettore spento" : `${players} lettori spenti`),
+      fans && (fans === 1 ? "1 ventilatore spento" : `${fans} ventilatori spenti`),
+      shades && (shades === 1 ? "1 tapparella o tenda mossa" : `${shades} tapparelle e tende mosse`),
     ].filter(Boolean);
     return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: niente da cambiare`;
   },
@@ -446,6 +490,7 @@ const it: Strings = {
   alerts: "Avvisi",
   alertCount: (n) => `${n} avvisi`,
   alert: {
+    intrusion: "L'allarme sta suonando",
     smoke: "Fumo",
     monoxide: "Monossido di carbonio",
     gas: "Gas",
@@ -465,11 +510,47 @@ const it: Strings = {
           : "",
   noAlerts: "In casa è tutto a posto.",
   alertsHint:
-    "Qui trovi fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve, filtri da pulire e batterie scariche, se hai i sensori adatti. Gli avvisi si vedono solo qui: non arrivano notifiche.",
+    "Qui trovi l'allarme che suona, fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve, filtri da pulire e batterie scariche, se hai i sensori adatti. Gli avvisi si vedono solo qui: non arrivano notifiche.",
   hideAlert: "Non avvisarmi più",
   hiddenAlerts: "Non ti avviso per",
   showAlert: "Avvisami di nuovo",
   alertNotSaved: "Home Assistant non ha salvato la scelta. Riprova.",
+  shades: "Tapparelle e tende",
+  shadeIs: { open: "Aperta", closed: "Chiusa", opening: "Si sta aprendo", closing: "Si sta chiudendo" },
+  shadeDo: { open: "Apri", stop: "Ferma", close: "Chiudi" },
+  allShades: { open: "Apri tutte", close: "Chiudi tutte" },
+  positionOf: (name) => `Apertura, ${name}`,
+  tilt: "Inclinazione",
+  tiltOf: (name) => `Inclinazione, ${name}`,
+  noMode: "Modalità",
+  swings: "Oscilla",
+  reversed: "Inverti",
+  alarm: "Allarme",
+  alarmLine: (says) => `Allarme: ${says.toLowerCase()}`,
+  alarmIs: {
+    triggered: "Sta suonando",
+    pending: "Sta per suonare",
+    arming: "Si sta inserendo",
+    disarming: "Si sta disinserendo",
+    armed_away: "Inserito, casa vuota",
+    armed_vacation: "Inserito per le vacanze",
+    armed_night: "Inserito per la notte",
+    armed_home: "Inserito, qualcuno in casa",
+    armed_custom_bypass: "Inserito in parte",
+    disarmed: "Disinserito",
+  },
+  armTo: {
+    away: "Inserisci, casa vuota",
+    home: "Inserisci, resto in casa",
+    night: "Inserisci per la notte",
+    vacation: "Inserisci per le vacanze",
+    custom_bypass: "Inserisci in parte",
+  },
+  disarm: "Disinserisci",
+  alarmCode: "Codice",
+  eraseDigit: "Cancella l'ultima cifra",
+  alarmRefusedCode: "L'allarme non ha accettato il comando. Controlla il codice e riprova.",
+  alarmRefused: "L'allarme non ha accettato il comando. Riprova.",
   charts: "Aria della stanza",
   period: "Periodo",
   periods: { day: "24 ore", week: "7 giorni" },

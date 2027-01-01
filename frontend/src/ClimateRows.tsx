@@ -40,7 +40,11 @@ export function useWanted<T>(value: T): [T, (wanted: T) => void] {
 /** Turns faster at higher speeds. */
 export function Fan({ unit, size }: { unit: Ventilation; size: number }) {
   const speed = unit.speeds.findIndex(({ id }) => id === unit.speed);
-  const share = speed < 0 || unit.speeds.length < 2 ? 0.5 : speed / (unit.speeds.length - 1);
+  return <Spinner on={unit.on} share={speed < 0 || unit.speeds.length < 2 ? 0.5 : speed / (unit.speeds.length - 1)} size={size} />;
+}
+
+/** `share` is how fast it goes, from 0 to 1. */
+export function Spinner({ on, share, size }: { on: boolean; share: number; size: number }) {
   return (
     <svg
       aria-hidden="true"
@@ -52,7 +56,7 @@ export function Fan({ unit, size }: { unit: Ventilation; size: number }) {
       strokeWidth="1.7"
       strokeLinejoin="round"
       className="shrink-0"
-      style={{ animation: unit.on ? `spin ${7 - share * 5.1}s linear infinite` : "none" }}
+      style={{ animation: on ? `spin ${7 - share * 5.1}s linear infinite` : "none" }}
     >
       {[0, 90, 180, 270].map((angle) => (
         <path key={angle} d={BLADE} transform={`rotate(${angle} 12 12)`} />
@@ -69,13 +73,15 @@ interface ModeProps {
   value: string | null;
   choices: Choice[];
   onPick: (id: string) => void;
+  /** What to say when none is chosen. */
+  empty?: string;
   children: (button: ReactNode) => ReactNode;
 }
 
 /** A button with the current mode, which opens the others under the row. */
-function Modes({ label, value, choices, onPick, children }: ModeProps) {
+export function Modes({ label, value, choices, onPick, empty = "", children }: ModeProps) {
   const [open, setOpen] = useState(false);
-  const current = choices.find(({ id }) => id === value)?.name ?? value ?? "";
+  const current = choices.find(({ id }) => id === value)?.name ?? value ?? empty;
   return (
     <>
       {children(

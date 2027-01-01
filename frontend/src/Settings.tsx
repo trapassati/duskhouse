@@ -15,13 +15,15 @@ interface Props {
   onCustomize?: () => void;
   onAlerts: () => void;
   onMusic?: () => void;
+  onShades?: () => void;
+  onAlarm?: () => void;
   onRooms?: () => void;
   onScenes?: () => void;
   onOrder?: () => void;
   onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onMusic, onRooms, onScenes, onOrder, onGuide }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onMusic, onShades, onAlarm, onRooms, onScenes, onOrder, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
@@ -48,6 +50,22 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustom
             className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
           >
             {t.music}
+          </button>
+        )}
+        {onShades && (
+          <button
+            onClick={onShades}
+            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.shades}
+          </button>
+        )}
+        {onAlarm && (
+          <button
+            onClick={onAlarm}
+            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.alarm}
           </button>
         )}
         {onScenes && (
