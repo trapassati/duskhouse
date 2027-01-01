@@ -42,6 +42,8 @@ const degrees = (room: Room, language: string): string =>
 
 interface ListProps {
   rooms: Room[];
+  /** True when the home has no room at all, rather than only hidden ones. */
+  empty: boolean;
   alerts: Alert[];
   onAlerts: () => void;
   t: Strings;
@@ -51,14 +53,14 @@ interface ListProps {
 }
 
 /** One card for each room: a tap switches its lights, a drag dims them. */
-export const Rooms = memo(function Rooms({ rooms, alerts, onAlerts, t, language, onCall, onOpen }: ListProps) {
+export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, language, onCall, onOpen }: ListProps) {
   return (
     <section aria-label={t.rooms}>
       <div className="mb-3 flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h2 className="text-[19px] font-semibold">{t.rooms}</h2>
         <AlertPill alerts={alerts} t={t} onOpen={onAlerts} />
       </div>
-      {rooms.length === 0 && <p>{t.noRooms}</p>}
+      {empty && <p>{t.noRooms}</p>}
       <div className="grid grid-cols-2 gap-2.5 @min-[600px]:grid-cols-3 @min-[600px]:gap-3.5 @min-[1200px]:grid-cols-4">
         {rooms.map((room) => {
           const name = roomName(room, t);

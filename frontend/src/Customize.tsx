@@ -1,0 +1,92 @@
+import { useState } from "react";
+import type { Strings } from "./i18n";
+import { BLOCKS, orderOf, toggled, type HomePrefs, type Part } from "./prefs";
+import { RoomIcon, roomName } from "./RoomCards";
+import type { Room } from "./rooms";
+import { Sheet } from "./Sheet";
+import { Sortable } from "./Sortable";
+import { Switch } from "./Switch";
+
+interface Props {
+  home: HomePrefs;
+  rooms: Room[];
+  /** What this home has: the rest is not worth a switch. */
+  has: Part[];
+  t: Strings;
+  /** Shows the change at once, and fails when Home Assistant does not save it. */
+  onChange: (home: HomePrefs) => Promise<unknown>;
+  onClose: () => void;
+}
+
+/** What a person sees on the page, and in which order. */
+export function Customize({ home, rooms, has, t, onChange, onClose }: Props) {
+  const [failed, setFailed] = useState(false);
+  const save = (next: HomePrefs) =>
+    onChange(next).then(
+      () => setFailed(false),
+      () => setFailed(true),
+    );
+  const part = (id: Part) => (
+    <Switch
+      label={t.showScene(t.parts[id])}
+      on={!home.hidden?.includes(id)}
+      onClick={() => save({ ...home, hidden: toggled(home.hidden, id) })}
+    />
+  );
+  const title = "mt-5 mb-2 px-1.5 text-base font-semibold";
+  const blocks = orderOf(home).filter((block) => block === "rooms" || has.includes(block));
+  const usual = !home.hidden?.length && !home.rooms?.length && orderOf(home).join() === BLOCKS.join();
+  return (
+    <Sheet title={t.customize} t={t} onClose={onClose}>
+      <p className="px-1.5 text-[15px]">{t.customizeHint}</p>
+      <p role="alert" className="mt-3 px-1.5 text-[15px] font-semibold empty:hidden">
+        {failed && t.alertNotSaved}
+      </p>
+      <h2 className={title}>{t.topOfPage}</h2>
+      <ul className="flex flex-col gap-2">
+        {(["energy", "gates", "effects"] as const)
+          .filter((id) => has.includes(id))
+          .map((id) => (
+            <li key={id} className="flex min-h-14 items-center rounded-[20px] bg-white/12 pl-4">
+              <span className="min-w-0 flex-1 text-base font-medium">{t.parts[id]}</span>
+              {part(id)}
+            </li>
+          ))}
+      </ul>
+      <h2 className={title}>{t.blocks}</h2>
+      <p className="mb-3 px-1.5 text-[15px]">{t.blocksHint}</p>
+      <Sortable
+        ids={blocks}
+        labelOf={(id, at) => t.moveRoom(id === "rooms" ? t.rooms : t.parts[id], at, blocks.length)}
+        onMove={(order) => save({ ...home, order: [...order, ...BLOCKS.filter((block) => !order.includes(block))] })}
+      >
+        {(id) => (
+          <>
+            <span className="min-w-0 flex-1 truncate text-base font-medium">{id === "rooms" ? t.rooms : t.parts[id]}</span>
+            {id !== "rooms" && part(id)}
+          </>
+        )}
+      </Sortable>
+      <h2 className={title}>{t.rooms}</h2>
+      <p className="mb-3 px-1.5 text-[15px]">{t.hideRoomHint}</p>
+      <ul className="flex flex-col gap-2">
+        {rooms.map((room) => (
+          <li key={room.id} className="flex min-h-14 items-center gap-3 rounded-[20px] bg-white/12 pl-4">
+            <RoomIcon room={room} />
+            <span className="min-w-0 flex-1 truncate text-base font-medium">{roomName(room, t)}</span>
+            <Switch
+              label={t.showScene(roomName(room, t))}
+              on={!home.rooms?.includes(room.id)}
+              onClick={() => save({ ...home, rooms: toggled(home.rooms, room.id) })}
+            />
+          </li>
+        ))}
+      </ul>
+      {!usual && (
+        <button onClick={() => save({})} className="mt-5 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold">
+          {t.asUsual}
+        </button>
+      )}
+    </Sheet>
+  );
+}

@@ -1,4 +1,5 @@
 import type { Condition } from "./model";
+import { changePrefs, type Prefs } from "./prefs";
 import { areaOf, type Room } from "./rooms";
 import type { EntityState, Hass } from "./types";
 
@@ -102,20 +103,9 @@ export function alertsOf(hass: Hass, rooms: Room[], condition: Condition | null)
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.id.localeCompare(b.id));
 }
 
-/** The alerts a person does not want to see, kept with their preferences in Home Assistant. */
-const KEY = "duskhouse";
-type Kept = Record<string, unknown> & { hidden_alerts?: string[] };
-
-const read = async (hass: Hass): Promise<Kept> =>
-  (await hass.callWS<{ value: Kept | null }>({ type: "frontend/get_user_data", key: KEY })).value ?? {};
-
-export const readHidden = async (hass: Hass): Promise<string[]> => (await read(hass)).hidden_alerts ?? [];
-
-/** Hides the alert of a device or shows it again, and returns all the hidden ones. */
-export async function hideAlert(hass: Hass, id: string, hide: boolean): Promise<string[]> {
-  const kept = await read(hass);
-  const others = (kept.hidden_alerts ?? []).filter((other) => other !== id);
-  const hidden_alerts = hide ? [...others, id] : others;
-  await hass.callWS({ type: "frontend/set_user_data", key: KEY, value: { ...kept, hidden_alerts } });
-  return hidden_alerts;
-}
+/** Hides the alert of a device for this person, or shows it again. */
+export const hideAlert = (hass: Hass, id: string, hide: boolean): Promise<Prefs> =>
+  changePrefs(hass, (prefs) => {
+    const others = (prefs.hidden_alerts ?? []).filter((other) => other !== id);
+    return { ...prefs, hidden_alerts: hide ? [...others, id] : others };
+  });

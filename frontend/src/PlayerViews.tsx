@@ -223,7 +223,7 @@ export const NowPlaying = memo(function NowPlaying({ rooms, t, onCall, onOpen }:
   if (!player) return null;
   const place = rooms.find(({ players }) => players.includes(player))?.name || player.name;
   return (
-    <section aria-label={t.music} className="relative mb-5 flex items-center gap-3 rounded-[24px] border border-white/24 bg-white/14 p-2 pr-3">
+    <section aria-label={t.music} className="relative flex items-center gap-3 rounded-[24px] border border-white/24 bg-white/14 p-2 pr-3">
       <button aria-label={t.openMusic} onClick={onOpen} className="absolute inset-0 rounded-[24px]" />
       <Cover player={player} size="size-12" />
       <div className="pointer-events-none min-w-0 flex-1">

@@ -1,5 +1,6 @@
 import type { AlertKind } from "./alerts";
 import type { Condition } from "./model";
+import type { Part } from "./prefs";
 import type { GateKind } from "./gates";
 import type { SceneKind } from "./scenes";
 import type { Swatch } from "./rooms";
@@ -115,6 +116,21 @@ const en = {
   options: "Choose gates and weather",
   menu: "Home Assistant menu",
   settings: "Settings",
+  customize: "Customize",
+  customizeHint: "Only you see these choices, on all your devices. They are saved at once.",
+  topOfPage: "Around the house",
+  blocks: "Below the house",
+  blocksHint: "Drag by the handle to change the order. On large screens the cameras stay at the side.",
+  hideRoomHint: "A hidden room loses only its card: its lights stay under Lights and its alerts still show.",
+  asUsual: "Put everything back as it was",
+  parts: {
+    energy: "Energy",
+    gates: "Gate buttons",
+    effects: "Weather effects",
+    scenes: "Quick scenes",
+    music: "What is playing",
+    cameras: "Cameras",
+  } satisfies Record<Part, string>,
   music: "Music",
   openMusic: "Open all the players",
   placeAndOthers: (place: string, n: number) => `${place} and ${n} more`,
@@ -355,6 +371,21 @@ const it: Strings = {
   options: "Scegli cancelli e meteo",
   menu: "Menu di Home Assistant",
   settings: "Impostazioni",
+  customize: "Personalizza",
+  customizeHint: "Queste scelte le vedi solo tu, su tutti i tuoi dispositivi. Si salvano subito.",
+  topOfPage: "Attorno alla casa",
+  blocks: "Sotto la casa",
+  blocksHint: "Trascina dalla maniglia per cambiare l'ordine. Sugli schermi grandi le telecamere restano di lato.",
+  hideRoomHint: "Una stanza nascosta perde solo la scheda: le sue luci restano in Luci e i suoi avvisi si vedono ancora.",
+  asUsual: "Rimetti tutto com'era",
+  parts: {
+    energy: "Consumi",
+    gates: "Pulsanti dei cancelli",
+    effects: "Effetti del meteo",
+    scenes: "Scene rapide",
+    music: "Musica in riproduzione",
+    cameras: "Telecamere",
+  },
   music: "Musica",
   openMusic: "Apri tutti i lettori",
   placeAndOthers: (place, n) => `${place} e ${n === 1 ? "un altro" : `altri ${n}`}`,

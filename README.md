@@ -14,6 +14,7 @@
 - Each room has a card: tap it to switch its lights, drag it to dim them, open it for each light and its colour.
 - Thermostats and ventilation units are in their rooms, and together in one panel.
 - The energy of the home, now and today, with sun, battery and grid as set in the energy dashboard.
+- Each person chooses what the page shows and in which order.
 - Music: players with volume, tracks and source in their rooms, and what plays now above them.
 - Quick scenes for the night, for leaving and for coming back, with undo. Scenes and scripts of Home Assistant can sit beside them.
 - Alerts for smoke, gas, water leaks, stale air, windows open in the rain, dirty filters and low batteries, from the sensors you have.

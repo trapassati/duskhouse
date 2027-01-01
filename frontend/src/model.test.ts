@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertsOf, hideAlert, readHidden } from "./alerts";
+import { alertsOf, hideAlert } from "./alerts";
 import { gateService, gatesOf, openersOf } from "./gates";
 import { dayFrom, liveOf, metersOf, readDay } from "./energy";
 import { isHomePage, setHomePage } from "./homepage";
@@ -8,6 +8,7 @@ import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
+import { changePrefs, orderOf, readPrefs } from "./prefs";
 import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { planScene, shownScenes, wantOf, type SceneConfig } from "./scenes";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
@@ -285,6 +286,29 @@ describe("climate", () => {
   });
 });
 
+describe("preferences", () => {
+  it("does not lose one of two changes made together", async () => {
+    const hass = pretendHome();
+    await Promise.all([
+      hideAlert(hass, "sensor.a", true),
+      changePrefs(hass, (prefs) => ({ ...prefs, home: { hidden: ["music"] } })),
+    ]);
+    expect(await readPrefs(hass)).toEqual({ hidden_alerts: ["sensor.a"], home: { hidden: ["music"] } });
+  });
+
+  it("goes on after a write that failed", async () => {
+    const hass = pretendHome();
+    const broken = { ...hass, callWS: () => Promise.reject(new Error("gone")) };
+    await expect(changePrefs(broken, (prefs) => prefs)).rejects.toThrow("gone");
+    expect(await changePrefs(hass, () => ({ home: {} }))).toEqual({ home: {} });
+  });
+
+  it("keeps every block, whatever was saved", () => {
+    expect(orderOf({})).toEqual(["scenes", "music", "rooms", "cameras"]);
+    expect(orderOf({ order: ["cameras", "cameras", "gone" as never, "rooms"] })).toEqual(["cameras", "rooms", "scenes", "music"]);
+  });
+});
+
 describe("players", () => {
   it("puts players in their rooms, without those that are gone and have none", () => {
     const rooms = roomsOf(pretendHome());
@@ -416,11 +440,9 @@ describe("alerts", () => {
 
   it("remembers what a person does not want to be told", async () => {
     const { hass } = home();
-    expect(await readHidden(hass)).toEqual([]);
     await hideAlert(hass, "sensor.a", true);
     await hideAlert(hass, "sensor.b", true);
-    expect(await hideAlert(hass, "sensor.a", false)).toEqual(["sensor.b"]);
-    expect(await readHidden(hass)).toEqual(["sensor.b"]);
+    expect(await hideAlert(hass, "sensor.a", false)).toEqual({ hidden_alerts: ["sensor.b"] });
   });
 });
 

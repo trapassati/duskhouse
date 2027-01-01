@@ -1,10 +1,12 @@
 import { memo, useRef, useState } from "react";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
+import { toggled } from "./prefs";
 import { roomName } from "./RoomCards";
 import type { Room } from "./rooms";
 import { defaultWant, modesOf, SCENES, wantOf, type Device, type SceneConfig, type SceneKind } from "./scenes";
 import { Sheet } from "./Sheet";
+import { Switch } from "./Switch";
 
 const ICONS: Record<SceneKind, string> = {
   night: "M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z",
@@ -35,7 +37,7 @@ export const SceneButtons = memo(function SceneButtons({ kinds, others, t, onSce
   );
   if (kinds.length + others.length === 0) return null;
   return (
-    <section aria-label={t.scenes} className="mb-5 flex flex-wrap gap-2.5">
+    <section aria-label={t.scenes} className="flex flex-wrap gap-2.5">
       {kinds.map((kind) => button(kind, ICONS[kind], t.scene[kind], () => onScene(kind)))}
       {others.map((scene) => button(scene.id, SPARK, scene.name, () => onScene(scene)))}
     </section>
@@ -164,21 +166,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
     );
   }
 
-  const toggle = <T extends string>(list: T[] = [], id: T) =>
-    list.includes(id) ? list.filter((other) => other !== id) : [...list, id];
-  const show = (name: string, on: boolean, onClick: () => void) => (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={t.showScene(name)}
-      onClick={onClick}
-      className="grid h-14 w-16 shrink-0 place-items-center"
-    >
-      <span className={`flex h-7 w-12 items-center rounded-full p-0.5 ${on ? "bg-white" : "bg-[#100f3c]/50"}`}>
-        <span className={`size-6 rounded-full transition-transform ${on ? "translate-x-5 bg-[#4b46c8]" : "bg-white/80"}`} />
-      </span>
-    </button>
-  );
+  const show = (name: string, on: boolean, onClick: () => void) => <Switch label={t.showScene(name)} on={on} onClick={onClick} />;
   return (
     <Sheet key="all" title={t.scenes} t={t} onClose={onClose}>
       {failure}
@@ -191,7 +179,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
               <span className="min-w-0 flex-1">{t.scene[kind]}</span>
               <Icon path="M9 6l6 6-6 6" size={16} />
             </button>
-            {show(t.scene[kind], !config.hidden?.includes(kind), () => save({ ...config, hidden: toggle(config.hidden, kind) }))}
+            {show(t.scene[kind], !config.hidden?.includes(kind), () => save({ ...config, hidden: toggled(config.hidden, kind) }))}
           </li>
         ))}
       </ul>
@@ -201,7 +189,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
         {others.map(({ id, name }) => (
           <li key={id} className="flex items-center gap-3 pl-1.5">
             <span className="min-w-0 flex-1 text-base [overflow-wrap:anywhere]">{name}</span>
-            {show(name, !!config.entities?.includes(id), () => save({ ...config, entities: toggle(config.entities, id) }))}
+            {show(name, !!config.entities?.includes(id), () => save({ ...config, entities: toggled(config.entities, id) }))}
           </li>
         ))}
       </ul>

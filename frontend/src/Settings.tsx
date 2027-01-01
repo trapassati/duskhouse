@@ -12,6 +12,7 @@ interface Props {
   onClose: () => void;
   /** Opens the options of the integration; absent for people who cannot change them. */
   onOptions?: () => void;
+  onCustomize?: () => void;
   onAlerts: () => void;
   onMusic?: () => void;
   onRooms?: () => void;
@@ -20,16 +21,24 @@ interface Props {
   onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onAlerts, onMusic, onRooms, onScenes, onOrder, onGuide }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onMusic, onRooms, onScenes, onOrder, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
   return (
     <Sheet title={t.settings} t={t} onClose={onClose}>
         <HomeButton hass={hass} t={t} />
+        {onCustomize && (
+          <button
+            onClick={onCustomize}
+            className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.customize}
+          </button>
+        )}
         <button
           onClick={onAlerts}
-          className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
         >
           {t.alerts}
         </button>

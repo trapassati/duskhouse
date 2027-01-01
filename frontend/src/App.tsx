@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { alertsOf, canHide, hideAlert, readHidden } from "./alerts";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { alertsOf, canHide, hideAlert } from "./alerts";
 import { AlertsSheet } from "./AlertsSheet";
 import { readOwnRooms, skipRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
@@ -7,6 +7,7 @@ import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
 import { camerasOf } from "./cameras";
 import { ClimateSheet, THERMOMETER } from "./ClimateRows";
 import { liveOf, readSources, type Source } from "./energy";
+import { Customize } from "./Customize";
 import { BOLT, EnergySheet, watts } from "./EnergySheet";
 import { FirstRun } from "./FirstRun";
 import { GateSheet } from "./GateSheet";
@@ -15,7 +16,9 @@ import { House } from "./House";
 import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
 import { momentOf, outdoors, type Condition } from "./model";
+import { inUse } from "./players";
 import { MusicSheet, NowPlaying } from "./PlayerViews";
+import { changePrefs, orderOf, readPrefs, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
 import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
 import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
@@ -52,7 +55,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "music" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -102,13 +105,16 @@ export function App({ hass, narrow, config }: Props) {
   const lights = own?.lights?.filter((id) => !gates.some((gate) => gate.id === id));
   const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own && { ...own, lights }));
   const weather = outdoors(hass, config);
-  // Undefined until Home Assistant answers, so that a hidden alert does not flash.
-  const [unwanted, setUnwanted] = useState<string[]>();
+  // Undefined until Home Assistant answers, so that nothing hidden flashes.
+  const [prefs, setPrefs] = useState<Prefs>();
   useEffect(() => {
-    readHidden(latest.current).then(setUnwanted, () => setUnwanted([]));
+    readPrefs(latest.current).then(setPrefs, () => setPrefs({}));
   }, []);
+  const unwanted = prefs?.hidden_alerts ?? [];
+  const home = prefs?.home ?? {};
+  const shows = (part: Part) => !home.hidden?.includes(part);
   const alerts = useSteady(
-    unwanted === undefined || own === undefined
+    prefs === undefined || own === undefined
       ? []
       : alertsOf(hass, rooms, weather.condition).filter(({ id, kind }) => !canHide(kind) || !unwanted.includes(id)),
   );
@@ -118,10 +124,35 @@ export function App({ hass, narrow, config }: Props) {
   }, []);
   const sceneKinds = useSteady(scenes ? shownScenes(scenes, rooms) : []);
   const otherScenes = useSteady(scenes?.entities?.length ? ownScenes(hass).filter(({ id }) => scenes.entities!.includes(id)) : []);
+  const cards = useSteady(rooms.filter(({ id }) => !home.rooms?.includes(id)));
+  const present: Record<Block, boolean> = {
+    scenes: sceneKinds.length + otherScenes.length > 0,
+    music: inUse(rooms.flatMap(({ players }) => players)).length > 0,
+    rooms: true,
+    cameras: cameras.length > 0,
+  };
+  const blocks =
+    own === undefined || prefs === undefined
+      ? []
+      : orderOf(home).filter((block) => present[block] && (block === "rooms" || shows(block)));
+  const has: Part[] = [
+    ...(live ? (["energy"] as const) : []),
+    ...(gates.length ? (["gates"] as const) : []),
+    ...(present.scenes ? (["scenes"] as const) : []),
+    ...(rooms.some(({ players }) => players.length > 0) ? (["music"] as const) : []),
+    ...(present.cameras ? (["cameras"] as const) : []),
+    ...(weather.condition || weather.celsius !== null ? (["effects"] as const) : []),
+  ];
+  const setHome = (next: HomePrefs) => {
+    setPrefs((before) => ({ ...before, home: next }));
+    return changePrefs(latest.current, (prefs) => ({ ...prefs, home: next }));
+  };
   const moment = momentOf(hass, now.getHours());
-  const condition = trial ?? weather.condition;
+  // The sky follows the hour even without effects.
+  const effects = trial !== null || shows("effects");
+  const condition = trial ?? (effects ? weather.condition : null);
   // A tried effect comes with a temperature that suits it.
-  const celsius = trial ? (trial === "snow" ? -1 : 15) : weather.celsius;
+  const celsius = trial ? (trial === "snow" ? -1 : 15) : effects ? weather.celsius : null;
 
   const hour = now.getHours();
   const hello = hour < 5 ? t.night : hour < 13 ? t.morning : hour < 18 ? t.afternoon : t.evening;
@@ -238,8 +269,8 @@ export function App({ hass, narrow, config }: Props) {
       ref={root}
       data-moment={moment}
       data-paused={hidden || undefined}
-      data-energy={sources !== null || undefined}
-      data-cameras={cameras.length > 0 || undefined}
+      data-energy={(sources !== null && shows("energy")) || undefined}
+      data-cameras={blocks.includes("cameras") || undefined}
       onKeyDown={(event) => event.key === "Escape" && open && open.panel !== "guide" && close()}
       className="sky relative h-full overflow-hidden font-sans text-white tabular-nums antialiased"
     >
@@ -285,7 +316,7 @@ export function App({ hass, narrow, config }: Props) {
                 </p>
               )}
               {hasLights && <p className="mt-1 text-base">{t.lights(lightsOn(rooms))}</p>}
-              {live && (
+              {live && shows("energy") && (
                 <button
                   onClick={() => show({ panel: "energy" })}
                   className="-mb-2 flex min-h-11 items-center gap-2 text-base font-medium"
@@ -299,7 +330,7 @@ export function App({ hass, narrow, config }: Props) {
                   <Icon path="M9 6l6 6-6 6" size={16} />
                 </button>
               )}
-              {gates.length > 0 && (
+              {gates.length > 0 && shows("gates") && (
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   {gates.map(({ kind }, i) => (
                     <button
@@ -316,17 +347,29 @@ export function App({ hass, narrow, config }: Props) {
             </div>
           </div>
           </div>
-          <div className={`columns ${SIDES} pb-[calc(var(--bottom)+100px)]`}>
-            {own === undefined ? (
-              <div />
+          <div
+            className={`columns ${SIDES} pb-[calc(var(--bottom)+100px)]`}
+            style={{ "--blocks": blocks.length - 1 } as CSSProperties}
+          >
+            {blocks.map((block) => block === "scenes" ? (
+              <SceneButtons key={block} kinds={sceneKinds} others={otherScenes} t={t} onScene={runScene} />
+            ) : block === "music" ? (
+              <NowPlaying key={block} rooms={rooms} t={t} onCall={call} onOpen={openMusic} />
+            ) : block === "rooms" ? (
+              <Rooms
+                key={block}
+                rooms={cards}
+                empty={rooms.length === 0}
+                alerts={alerts}
+                onAlerts={openAlerts}
+                t={t}
+                language={hass.language}
+                onCall={call}
+                onOpen={openRoom}
+              />
             ) : (
-              <div>
-                <SceneButtons kinds={sceneKinds} others={otherScenes} t={t} onScene={runScene} />
-                <NowPlaying rooms={rooms} t={t} onCall={call} onOpen={openMusic} />
-                <Rooms rooms={rooms} alerts={alerts} onAlerts={openAlerts} t={t} language={hass.language} onCall={call} onOpen={openRoom} />
-              </div>
-            )}
-            {cameras.length > 0 && <Cameras cameras={cameras} t={t} onOpen={openCamera} />}
+              <Cameras key={block} cameras={cameras} t={t} onOpen={openCamera} />
+            ))}
           </div>
         </div>
       </div>
@@ -339,6 +382,7 @@ export function App({ hass, narrow, config }: Props) {
           onTrial={setTrial}
           onClose={close}
           onOptions={hass.user?.is_admin ? openOptions : undefined}
+          onCustomize={prefs && (() => setOpen({ panel: "customize" }))}
           onAlerts={() => setOpen({ panel: "alerts" })}
           onRooms={openSetup}
           onMusic={rooms.some(({ players }) => players.length > 0) ? () => setOpen({ panel: "music" }) : undefined}
@@ -373,17 +417,20 @@ export function App({ hass, narrow, config }: Props) {
           onClose={close}
         />
       )}
+      {open?.panel === "customize" && prefs && (
+        <Customize home={home} rooms={rooms} has={has} t={t} onChange={setHome} onClose={close} />
+      )}
       {open?.panel === "alerts" && (
         <AlertsSheet
           alerts={alerts}
-          hidden={(unwanted ?? [])
+          hidden={unwanted
             .filter((id) => hass.states[id])
             .map((id) => ({ id, name: String(hass.states[id].attributes.friendly_name ?? id) }))}
           rooms={rooms.map(({ id }) => id)}
           t={t}
           language={hass.language}
           onRoom={(id) => setOpen({ panel: "room", id })}
-          onHide={(id, hide) => hideAlert(latest.current, id, hide).then(setUnwanted)}
+          onHide={(id, hide) => hideAlert(latest.current, id, hide).then(setPrefs)}
           onClose={close}
         />
       )}

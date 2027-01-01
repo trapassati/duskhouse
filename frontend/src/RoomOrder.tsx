@@ -2,20 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { saveOrder } from "./areas";
 import { orderFrom, readDashboards } from "./dashboard";
 import type { Strings } from "./i18n";
-import { Icon } from "./Icon";
 import { RoomIcon } from "./RoomCards";
 import type { OwnRooms, Room } from "./rooms";
 import { Sheet } from "./Sheet";
+import { Sortable } from "./Sortable";
 import type { Hass } from "./types";
-
-/** The height of a row with the gap under it. */
-const ROW = 64;
-
-const moved = (ids: string[], from: number, to: number): string[] => {
-  const next = ids.filter((_, i) => i !== from);
-  next.splice(to, 0, ids[from]);
-  return next;
-};
 
 interface Props {
   hass: Hass;
@@ -30,7 +21,6 @@ interface Props {
 export function RoomOrder({ hass, own, rooms, t, onKept, onClose }: Props) {
   const sortable = rooms.filter(({ id }) => id);
   const [ids, setIds] = useState(() => sortable.map(({ id }) => id));
-  const [drag, setDrag] = useState<{ id: string; from: number; y: number; by: number } | null>(null);
   const [message, setMessage] = useState("");
   const [tabs, setTabs] = useState<string[]>([]);
   // Saves follow one another, each on top of what the one before wrote.
@@ -58,12 +48,7 @@ export function RoomOrder({ hass, own, rooms, t, onKept, onClose }: Props) {
     });
   };
 
-  const to = drag ? Math.min(ids.length - 1, Math.max(0, drag.from + Math.round(drag.by / ROW))) : 0;
-  const shown = drag ? moved(ids, drag.from, to) : ids;
-  const drop = () => {
-    if (drag && to !== drag.from) save(shown);
-    setDrag(null);
-  };
+  const nameOf = (id: string) => sortable.find((room) => room.id === id)?.name ?? "";
   const useful = tabs.length > 1;
   return (
     <Sheet title={t.roomOrder} t={t} onClose={onClose}>
@@ -79,44 +64,19 @@ export function RoomOrder({ hass, own, rooms, t, onKept, onClose }: Props) {
       <p role="status" className="mt-3 px-1.5 text-[15px] font-semibold empty:hidden">
         {message}
       </p>
-      <ul className="relative mt-3" style={{ height: ids.length * ROW - 8 }}>
-        {sortable.map((room) => {
-          const at = shown.indexOf(room.id);
-          const held = drag?.id === room.id;
-          return (
-            <li
-              key={room.id}
-              className={`absolute inset-x-0 top-0 flex h-14 items-center gap-3 rounded-[20px] pl-4 ${held ? "z-10 bg-[#7a7fd8] shadow-lg" : "bg-white/12"}`}
-              style={{
-                transform: `translateY(${held ? drag.from * ROW + drag.by : at * ROW}px)`,
-                transition: held ? "none" : "transform 0.2s",
-              }}
-            >
-              <RoomIcon room={room} />
-              <span className="min-w-0 flex-1 truncate text-base font-medium">{room.name}</span>
-              <button
-                aria-label={t.moveRoom(room.name, at + 1, ids.length)}
-                className="grid h-14 w-14 shrink-0 cursor-grab touch-none place-items-center rounded-[20px]"
-                onPointerDown={(event) => {
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  setDrag({ id: room.id, from: at, y: event.clientY, by: 0 });
-                }}
-                onPointerMove={(event) => held && setDrag({ ...drag, by: event.clientY - drag.y })}
-                onPointerUp={drop}
-                onPointerCancel={() => setDrag(null)}
-                onKeyDown={(event) => {
-                  const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-                  if (!by || drag) return;
-                  event.preventDefault();
-                  if (ids[at + by]) save(moved(ids, at, at + by));
-                }}
-              >
-                <Icon path="M5 9h14M5 15h14" size={20} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="mt-3">
+        <Sortable ids={ids} labelOf={(id, at) => t.moveRoom(nameOf(id), at, ids.length)} onMove={save}>
+          {(id) => {
+            const room = sortable.find((room) => room.id === id);
+            return (
+              <>
+                {room && <RoomIcon room={room} />}
+                <span className="min-w-0 flex-1 truncate text-base font-medium">{nameOf(id)}</span>
+              </>
+            );
+          }}
+        </Sortable>
+      </div>
     </Sheet>
   );
 }

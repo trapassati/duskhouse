@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+Customize.
+
+- Under **More > Customize** each person chooses what the page shows: energy, gate buttons, quick scenes, what is playing, cameras, weather effects and the card of each room.
+- Scenes, music, rooms and cameras can be put in order. On phones the cameras can come first.
+- The choices follow each person on all their devices, and do not change the page of the others.
+
 ## 0.5.0
 
 Music, and a new house.
