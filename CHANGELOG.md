@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+Energy.
+
+- What the home uses now is under the greeting. Tap it for where it comes from (sun, battery and grid), and for today hour by hour.
+- Everything is read from the energy dashboard of Home Assistant: there is nothing to set up twice. Sources without a power sensor are named, with a link to choose it.
+- The house has softer edges.
+
 ## 0.1.1
 
 - Rooms can be put in order, under **More > Order of the rooms**: drag them, or take the order of the tabs of your dashboard.

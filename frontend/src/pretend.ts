@@ -22,6 +22,18 @@ export const pretendDashboard = {
   ],
 };
 
+export const pretendSources = [
+  { type: "grid", stat_energy_from: "sensor.meter_in", stat_energy_to: "sensor.meter_out", stat_rate: "sensor.grid_power" },
+  { type: "solar", stat_energy_from: "sensor.sun_energy", stat_rate: "sensor.sun_power" },
+  {
+    type: "battery",
+    stat_energy_from: "sensor.battery_out",
+    stat_energy_to: "sensor.battery_in",
+    stat_rate: "sensor.battery_power",
+    stat_soc: "sensor.battery_charge",
+  },
+];
+
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A pretend home, for development and tests. No real device is involved. */
@@ -41,6 +53,11 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   add("light.bedside", "off", { friendly_name: "Bedside", supported_color_modes: color }, { area_id: "bedroom" });
   add("light.desk", "off", { friendly_name: "Desk", supported_color_modes: ["onoff"] }, { area_id: "study" });
   add("light.porch", "on", { friendly_name: "Porch", supported_color_modes: ["brightness"], brightness: 120 });
+  const power = (id: string, value: string, unit = "W") => add(id, value, { unit_of_measurement: unit });
+  power("sensor.grid_power", "0");
+  power("sensor.sun_power", "0.04", "kW");
+  power("sensor.battery_power", "600");
+  power("sensor.battery_charge", "72", "%");
   const thermostat = (current_temperature: number, temperature: number, hvac_action: string) => ({
     friendly_name: "Radiator",
     supported_features: 1,
@@ -127,6 +144,23 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
         else hass.devices = { ...hass.devices, [id]: { area_id } };
         onChange?.(hass);
         return null as T;
+      }
+      if (message.type === "energy/get_prefs") return { energy_sources: pretendSources } as T;
+      if (message.type === "recorder/statistics_during_period") {
+        const start = Date.parse(String(message.start_time));
+        const shapes: Record<string, (hour: number) => number> = {
+          "sensor.meter_in": (hour) => (hour < 7 ? 0.15 : hour > 20 ? 0.4 : 0.02),
+          "sensor.meter_out": (hour) => (hour > 10 && hour < 15 ? 0.5 : 0),
+          "sensor.sun_energy": (hour) => Math.max(0, 1.6 * Math.sin(((hour - 7) / 10) * Math.PI)) * (hour > 7 && hour < 17 ? 1 : 0),
+          "sensor.battery_out": (hour) => (hour > 16 && hour < 21 ? 0.55 : hour === 7 ? 0.3 : 0),
+          "sensor.battery_in": (hour) => (hour > 8 && hour < 12 ? 0.6 : 0),
+        };
+        const now = Date.now();
+        const rows = (id: string) =>
+          Array.from({ length: 24 }, (_, hour) => ({ start: start + hour * 3_600_000, change: shapes[id](hour) })).filter(
+            (row) => row.start < now,
+          );
+        return Object.fromEntries((message.statistic_ids as string[]).map((id) => [id, rows(id)])) as T;
       }
       if (message.type === "lovelace/dashboards/list") return [] as T;
       if (message.type === "lovelace/config") return pretendDashboard as T;

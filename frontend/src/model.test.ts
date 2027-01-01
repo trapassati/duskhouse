@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { gateService, gatesOf, openersOf } from "./gates";
+import { dayFrom, liveOf, metersOf, readDay } from "./energy";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
-import { pretendDashboard, pretendHome } from "./pretend";
+import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 
 describe("rooms", () => {
@@ -300,6 +301,61 @@ describe("the order of the rooms", () => {
     expect(own.order).toEqual(["study"]);
     await undoRooms(hass, own, kept);
     expect(own.order).toEqual(["study"]);
+  });
+});
+
+describe("energy", () => {
+  it("adds the sources up, whatever their unit", () => {
+    expect(liveOf(pretendHome(), pretendSources)).toEqual({
+      flows: [
+        { kind: "solar", power: 40 },
+        { kind: "battery", power: 600 },
+        { kind: "grid", power: 0 },
+      ],
+      home: 640,
+      charge: 72,
+      silent: [],
+    });
+  });
+
+  it("takes what goes out away, and does not guess a source without power", () => {
+    const hass = pretendHome();
+    hass.states["sensor.sun_power"].state = "3";
+    hass.states["sensor.battery_power"].state = "-1000";
+    hass.states["sensor.grid_power"].state = "-1500";
+    expect(liveOf(hass, pretendSources).home).toBe(500);
+    const silent = pretendSources.map((source) => (source.type === "solar" ? { ...source, stat_rate: undefined } : source));
+    expect(liveOf(hass, silent)).toMatchObject({ home: null, silent: ["solar"] });
+    hass.states["sensor.home"] = { entity_id: "sensor.home", state: "0.7", attributes: { unit_of_measurement: "kW" } };
+    expect(liveOf(hass, [...silent, { type: "home", stat_rate: "sensor.home" }]).home).toBe(700);
+  });
+
+  it("puts a day together hour by hour", () => {
+    const at = (hour: number, minute = 0) => new Date(2027, 0, 1, hour, minute).getTime();
+    const rows = {
+      "sensor.meter_in": [{ start: at(0), change: 0.2 }, { start: at(1), change: 0.1 }, { start: at(1, 5), change: 0.1 }],
+      "sensor.meter_out": [{ start: at(1), change: 0.5 }],
+      "sensor.sun_energy": [{ start: at(1), change: 2 }],
+      "sensor.battery_in": [{ start: at(1), change: 1 }],
+      "sensor.battery_out": [{ start: at(0), change: null }],
+    };
+    const day = dayFrom(rows, metersOf(pretendSources), new Date(2027, 0, 1, 2, 30));
+    expect(day.hours.map((energy) => Number(energy.toFixed(3)))).toEqual([0.2, 0.7, 0]);
+    expect(day.used).toBeCloseTo(0.9);
+    expect(day).toMatchObject({ solar: 2, toBattery: 1, fromBattery: 0, toGrid: 0.5 });
+    expect(dayFrom({}, metersOf(pretendSources), new Date()).used).toBeNull();
+  });
+
+  it("asks for whole hours only for meters without finer readings", async () => {
+    const hass = pretendHome();
+    const asked: unknown[] = [];
+    hass.callWS = async (message) => {
+      asked.push([message.period, message.statistic_ids]);
+      return (message.period === "hour" ? { "sensor.meter_in": [{ start: Date.now(), change: 1 }] } : {}) as never;
+    };
+    const day = await readDay(hass, [{ type: "grid", stat_energy_from: "sensor.meter_in" }], new Date());
+    expect(asked).toEqual([["5minute", ["sensor.meter_in"]], ["hour", ["sensor.meter_in"]]]);
+    expect(day.used).toBe(1);
   });
 });
 

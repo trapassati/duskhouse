@@ -20,10 +20,10 @@ const WINDOWS = [
 function Smear({ id }: { id: string }) {
   return (
     <filter id={id} x="-20%" y="-10%" width="140%" height="120%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.0015 0.11" numOctaves={2} seed={4} result="n" />
+      <feTurbulence type="fractalNoise" baseFrequency="0.002 0.03" numOctaves={1} seed={4} result="n" />
       <feColorMatrix in="n" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 1" result="m" />
-      <feDisplacementMap in="SourceGraphic" in2="m" scale={36} xChannelSelector="R" yChannelSelector="G" result="d" />
-      <feGaussianBlur in="d" stdDeviation="9 1.4" />
+      <feDisplacementMap in="SourceGraphic" in2="m" scale={30} xChannelSelector="R" yChannelSelector="G" result="d" />
+      <feGaussianBlur in="d" stdDeviation="9 4.5" />
     </filter>
   );
 }

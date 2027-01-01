@@ -51,6 +51,7 @@ summary:focus-visible {
 
 /* The house scrolls away with the top of the page; the sky stays. */
 .sky { --house: min(92cqw, 48cqh); --house-top: calc(var(--top) + 7cqh + 12px); --below: 226px; }
+.sky[data-energy] { --energy: 40px; }
 .scene {
   position: absolute;
   inset: 0 0 auto;
@@ -65,7 +66,7 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 12px;
   /* Room for the house, which is two thirds as high as it is wide. */
-  min-height: calc(var(--house-top) + var(--house) * 0.64 + var(--below));
+  min-height: calc(var(--house-top) + var(--house) * 0.64 + var(--below) + var(--energy, 0px));
   padding-top: calc(var(--top) + 16px);
   padding-bottom: 24px;
 }

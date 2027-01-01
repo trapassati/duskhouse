@@ -4,6 +4,8 @@ import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
 import { camerasOf } from "./cameras";
 import { ClimateSheet, THERMOMETER } from "./ClimateRows";
+import { liveOf, readSources, type Source } from "./energy";
+import { BOLT, EnergySheet, watts } from "./EnergySheet";
 import { FirstRun } from "./FirstRun";
 import { GateSheet } from "./GateSheet";
 import { gateService, gatesOf, type Gate, type GateKind } from "./gates";
@@ -45,7 +47,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -83,6 +85,12 @@ export function App({ hass, narrow, config }: Props) {
       if (own === null && latest.current.user?.is_admin) setOpen({ panel: "guide" });
     });
   }, []);
+  const [sources, setSources] = useState<Source[] | null>(null);
+  useEffect(() => {
+    readSources(latest.current).then(setSources);
+  }, []);
+  const live = sources && liveOf(hass, sources);
+  const grid = live?.flows.find(({ kind }) => kind === "grid");
   const cameras = useSteady(camerasOf(hass));
   const gates = gatesOf(hass, config);
   // A switch that opens a gate must never go with the lights.
@@ -171,6 +179,7 @@ export function App({ hass, narrow, config }: Props) {
       ref={root}
       data-moment={moment}
       data-paused={hidden || undefined}
+      data-energy={sources !== null || undefined}
       data-cameras={cameras.length > 0 || undefined}
       onKeyDown={(event) => event.key === "Escape" && open && open.panel !== "guide" && close()}
       className="sky relative h-full overflow-hidden font-sans text-white tabular-nums antialiased"
@@ -217,6 +226,20 @@ export function App({ hass, narrow, config }: Props) {
                 </p>
               )}
               {hasLights && <p className="mt-1 text-base">{t.lights(lightsOn(rooms))}</p>}
+              {live && (
+                <button
+                  onClick={() => show({ panel: "energy" })}
+                  className="-mb-2 flex min-h-11 items-center gap-2 text-base font-medium"
+                >
+                  <Icon path={BOLT} size={18} />
+                  {live.home !== null
+                    ? t.usesNow(watts(live.home, hass.language))
+                    : grid && grid.power >= 0
+                      ? t.takesNow(watts(grid.power, hass.language))
+                      : t.energy}
+                  <Icon path="M9 6l6 6-6 6" size={16} />
+                </button>
+              )}
               {gates.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   {gates.map(({ kind }, i) => (
@@ -278,6 +301,16 @@ export function App({ hass, narrow, config }: Props) {
           onCall={call}
           onVisit={visit}
           onClose={close}
+        />
+      )}
+      {open?.panel === "energy" && sources && (
+        <EnergySheet
+          hass={hass}
+          getHass={getHass}
+          sources={sources}
+          t={t}
+          onClose={close}
+          onSettings={hass.user?.is_admin ? () => visit("/config/energy") : undefined}
         />
       )}
       {open?.panel === "gates" && gates.length > 0 && (
