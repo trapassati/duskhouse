@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+
+A dog in the garden.
+
+- There is a kennel under the trees. Every few minutes its dog comes out, walks past the house and goes back in. With rain, a storm or snow it stays in the kennel, and it keeps still if your device asks for less motion.
+- The trees are taller.
+- To hide the dog and its kennel, open **More > Customize**.
+
 ## 0.8.0
 
 Shutters, blinds, fans and the alarm.
