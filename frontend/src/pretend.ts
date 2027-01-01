@@ -138,6 +138,11 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     { friendly_name: "Fan", supported_features: 63, percentage: 50, percentage_step: 25, preset_modes: ["auto", "sleep"], preset_mode: null, oscillating: true, direction: "forward" },
     { area_id: "study" },
   );
+  const face = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#F2B48A"/><circle cx="32" cy="26" r="12" fill="#FFE3C8"/><path d="M10 64C10 46 20 41 32 41S54 46 54 64Z" fill="#5B3FA8"/><path d="M19 26C17 10 47 10 45 26C40 22 30 24 27 19C26 23 22 24 19 26Z" fill="#4A2A22"/></svg>')}`;
+  add("person.alex", "home", { friendly_name: "Alex", entity_picture: face, device_trackers: ["device_tracker.alex"] });
+  add("person.robin", "Office", { friendly_name: "Robin", device_trackers: ["device_tracker.robin"] });
+  add("person.sam", "home", { friendly_name: "Sam", device_trackers: ["device_tracker.sam"] });
+  add("person.broker", "unknown", { friendly_name: "Broker", device_trackers: [] });
   add("alarm_control_panel.home", "armed_night", { friendly_name: "Alarm", supported_features: 7, code_format: "number", code_arm_required: false });
   add("cover.gate", "closed", { supported_features: 11 });
   const view = (sky: string, ground: string) =>

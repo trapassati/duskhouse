@@ -11,6 +11,7 @@ import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
 import { changePrefs, orderOf, readPrefs } from "./prefs";
+import { peopleOf, presenceOf, type Person } from "./people";
 import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { readSeries, scaleOf, seriesFrom } from "./readings";
 import { shadeCall, shadeOf } from "./shades";
@@ -619,6 +620,38 @@ describe("alerts", () => {
     await hideAlert(hass, "sensor.a", true);
     await hideAlert(hass, "sensor.b", true);
     expect(await hideAlert(hass, "sensor.a", false)).toEqual({ hidden_alerts: ["sensor.b"] });
+  });
+});
+
+describe("who is home", () => {
+  it("knows the people and where they are, without the users of services", () => {
+    expect(peopleOf(pretendHome()).map(({ name, where, zone }) => [name, where, zone])).toEqual([
+      ["Alex", "home", null],
+      ["Robin", "away", "Office"],
+      ["Sam", "home", null],
+    ]);
+  });
+
+  it("keeps a person whose phone is silent and leaves out a hidden one", () => {
+    const hass = pretendHome();
+    hass.states["person.alex"].state = "unknown";
+    hass.states["person.sam"].state = "not_home";
+    hass.entities["person.robin"] = { entity_id: "person.robin", hidden: true };
+    expect(peopleOf(hass).map(({ name, where, zone }) => [name, where, zone])).toEqual([
+      ["Alex", null, null],
+      ["Sam", "away", null],
+    ]);
+  });
+
+  it("says it in few words and never guesses", () => {
+    const people = (...where: Person["where"][]) =>
+      where.map((where, i): Person => ({ id: `${i}`, name: "ABCDE"[i], picture: null, where, zone: null }));
+    expect(presenceOf(people("home", "home"))).toEqual({ kind: "all" });
+    expect(presenceOf(people("home"))).toEqual({ kind: "names", names: ["A"] });
+    expect(presenceOf(people("away", "home", null))).toEqual({ kind: "names", names: ["B"] });
+    expect(presenceOf(people("home", "home", "home", "away"))).toEqual({ kind: "count", home: 3, of: 4 });
+    expect(presenceOf(people("away", "away"))).toEqual({ kind: "none" });
+    expect(presenceOf(people("away", null))).toEqual({ kind: "unknown" });
   });
 });
 

@@ -19,6 +19,8 @@ import { House } from "./House";
 import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
 import { momentOf, outdoors, type Condition } from "./model";
+import { peopleOf } from "./people";
+import { PeopleLine, PeopleSheet } from "./PeopleViews";
 import { inUse } from "./players";
 import { MusicSheet, NowPlaying } from "./PlayerViews";
 import { changePrefs, orderOf, readPrefs, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
@@ -58,7 +60,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "shades" | "alarm" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "shades" | "alarm" | "people" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -119,6 +121,9 @@ export function App({ hass, narrow, config }: Props) {
   const unwanted = prefs?.hidden_alerts ?? [];
   const home = prefs?.home ?? {};
   const shows = (part: Part) => !home.hidden?.includes(part);
+  const everyone = peopleOf(hass);
+  // Nobody until the preferences are here, so that a hidden person does not flash.
+  const people = prefs && shows("people") ? everyone.filter(({ id }) => !home.people?.includes(id)) : [];
   const alerts = useSteady(
     prefs === undefined || own === undefined
       ? []
@@ -142,6 +147,7 @@ export function App({ hass, narrow, config }: Props) {
       ? []
       : orderOf(home).filter((block) => present[block] && (block === "rooms" || shows(block)));
   const has: Part[] = [
+    ...(everyone.length ? (["people"] as const) : []),
     ...(live ? (["energy"] as const) : []),
     ...(alarms.length ? (["alarm"] as const) : []),
     ...(gates.length ? (["gates"] as const) : []),
@@ -334,6 +340,7 @@ export function App({ hass, narrow, config }: Props) {
                 </p>
               )}
               {hasLights && <p className="mt-1 text-base">{t.lights(lightsOn(rooms))}</p>}
+              {people.length > 0 && <PeopleLine people={people} t={t} onOpen={() => show({ panel: "people" })} />}
               {live && shows("energy") && (
                 <button
                   onClick={() => show({ panel: "energy" })}
@@ -451,7 +458,7 @@ export function App({ hass, narrow, config }: Props) {
         />
       )}
       {open?.panel === "customize" && prefs && (
-        <Customize home={home} rooms={rooms} has={has} t={t} onChange={setHome} onClose={close} />
+        <Customize home={home} rooms={rooms} people={everyone} has={has} t={t} onChange={setHome} onClose={close} />
       )}
       {open?.panel === "alerts" && (
         <AlertsSheet
@@ -472,6 +479,7 @@ export function App({ hass, narrow, config }: Props) {
         <ShadesSheet rooms={rooms} nameOf={(room) => roomName(room, t)} t={t} onCall={call} onClose={close} />
       )}
       {open?.panel === "alarm" && alarms.length > 0 && <AlarmSheet alarms={alarms} getHass={getHass} t={t} onClose={close} />}
+      {open?.panel === "people" && people.length > 0 && <PeopleSheet people={people} t={t} onClose={close} />}
       {open?.panel === "scenes" && scenes && (
         <SceneSetup
           config={scenes}

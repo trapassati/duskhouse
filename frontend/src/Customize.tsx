@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { Strings } from "./i18n";
+import type { Person } from "./people";
+import { Face } from "./PeopleViews";
 import { BLOCKS, orderOf, toggled, type HomePrefs, type Part } from "./prefs";
 import { RoomIcon, roomName } from "./RoomCards";
 import type { Room } from "./rooms";
@@ -10,6 +12,7 @@ import { Switch } from "./Switch";
 interface Props {
   home: HomePrefs;
   rooms: Room[];
+  people: Person[];
   /** What this home has: the rest is not worth a switch. */
   has: Part[];
   t: Strings;
@@ -19,7 +22,7 @@ interface Props {
 }
 
 /** What a person sees on the page, and in which order. */
-export function Customize({ home, rooms, has, t, onChange, onClose }: Props) {
+export function Customize({ home, rooms, people, has, t, onChange, onClose }: Props) {
   const [failed, setFailed] = useState(false);
   const save = (next: HomePrefs) =>
     onChange(next).then(
@@ -35,7 +38,7 @@ export function Customize({ home, rooms, has, t, onChange, onClose }: Props) {
   );
   const title = "mt-5 mb-2 px-1.5 text-base font-semibold";
   const blocks = orderOf(home).filter((block) => block === "rooms" || has.includes(block));
-  const usual = !home.hidden?.length && !home.rooms?.length && orderOf(home).join() === BLOCKS.join();
+  const usual = !home.hidden?.length && !home.rooms?.length && !home.people?.length && orderOf(home).join() === BLOCKS.join();
   return (
     <Sheet title={t.customize} t={t} onClose={onClose}>
       <p className="px-1.5 text-[15px]">{t.customizeHint}</p>
@@ -44,7 +47,7 @@ export function Customize({ home, rooms, has, t, onChange, onClose }: Props) {
       </p>
       <h2 className={title}>{t.topOfPage}</h2>
       <ul className="flex flex-col gap-2">
-        {(["energy", "alarm", "gates", "effects", "dog"] as const)
+        {(["people", "energy", "alarm", "gates", "effects", "dog"] as const)
           .filter((id) => has.includes(id))
           .map((id) => (
             <li key={id} className="flex min-h-14 items-center rounded-[20px] bg-white/12 pl-4">
@@ -53,6 +56,25 @@ export function Customize({ home, rooms, has, t, onChange, onClose }: Props) {
             </li>
           ))}
       </ul>
+      {people.length > 1 && !home.hidden?.includes("people") && (
+        <>
+          <h2 className={title}>{t.people}</h2>
+          <p className="mb-3 px-1.5 text-[15px]">{t.peopleHint}</p>
+          <ul className="flex flex-col gap-2">
+            {people.map((person) => (
+              <li key={person.id} className="flex min-h-14 items-center gap-3 rounded-[20px] bg-white/12 pl-4">
+                <Face person={person} size={32} />
+                <span className="min-w-0 flex-1 truncate text-base font-medium">{person.name}</span>
+                <Switch
+                  label={t.showScene(person.name)}
+                  on={!home.people?.includes(person.id)}
+                  onClick={() => save({ ...home, people: toggled(home.people, person.id) })}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h2 className={title}>{t.blocks}</h2>
       <p className="mb-3 px-1.5 text-[15px]">{t.blocksHint}</p>
       <Sortable

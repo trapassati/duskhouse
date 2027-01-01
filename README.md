@@ -17,6 +17,7 @@
 - Shutters, blinds and fans are in their rooms. The alarm is one tap away, with its code.
 - Each room has charts of its temperature, humidity and CO₂, and tells which windows and doors are open.
 - The energy of the home, now and today, with sun, battery and grid as set in the energy dashboard.
+- Who is home, from the people of Home Assistant, with their photos.
 - Each person chooses what the page shows and in which order.
 - Music: players with volume, tracks and source in their rooms, and what plays now above them.
 - Quick scenes for the night, for leaving and for coming back, with undo. Scenes and scripts of Home Assistant can sit beside them.

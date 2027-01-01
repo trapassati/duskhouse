@@ -1,4 +1,5 @@
 import type { AlarmState, ArmMode } from "./alarms";
+import type { Presence } from "./people";
 import type { AlertKind } from "./alerts";
 import type { Condition } from "./model";
 import type { Part } from "./prefs";
@@ -128,6 +129,7 @@ const en = {
   hideRoomHint: "A hidden room loses only its card: its lights stay under Lights and its alerts still show.",
   asUsual: "Put everything back as it was",
   parts: {
+    people: "Who is home",
     energy: "Energy",
     alarm: "Alarm",
     gates: "Gate buttons",
@@ -214,6 +216,21 @@ const en = {
   noMode: "Mode",
   swings: "Swing",
   reversed: "Reverse",
+  people: "Who is home",
+  peopleHint: "Choose who is shown. Nothing changes in Home Assistant.",
+  atHome: "At home",
+  away: "Away",
+  notKnown: "Not known",
+  presence: (who: Presence): string =>
+    who.kind === "all"
+      ? "Everyone is home"
+      : who.kind === "none"
+        ? "Nobody is home"
+        : who.kind === "unknown"
+          ? "Not known who is home"
+          : who.kind === "count"
+            ? `${who.home} of ${who.of} are home`
+            : `${who.names.join(" and ")} ${who.names.length > 1 ? "are" : "is"} home`,
   alarm: "Alarm",
   alarmLine: (says: string) => `Alarm: ${says.toLowerCase()}`,
   alarmIs: {
@@ -442,6 +459,7 @@ const it: Strings = {
   hideRoomHint: "Una stanza nascosta perde solo la scheda: le sue luci restano in Luci e i suoi avvisi si vedono ancora.",
   asUsual: "Rimetti tutto com'era",
   parts: {
+    people: "Chi è in casa",
     energy: "Consumi",
     alarm: "Allarme",
     gates: "Pulsanti dei cancelli",
@@ -527,6 +545,21 @@ const it: Strings = {
   noMode: "Modalità",
   swings: "Oscilla",
   reversed: "Inverti",
+  people: "Chi è in casa",
+  peopleHint: "Scegli chi si vede. In Home Assistant non cambia niente.",
+  atHome: "A casa",
+  away: "Fuori",
+  notKnown: "Non si sa",
+  presence: (who) =>
+    who.kind === "all"
+      ? "Tutti a casa"
+      : who.kind === "none"
+        ? "Nessuno in casa"
+        : who.kind === "unknown"
+          ? "Non si sa chi è in casa"
+          : who.kind === "count"
+            ? `${who.home} su ${who.of} a casa`
+            : `${who.names.join(" e ")} ${who.names.length > 1 ? "sono" : "è"} a casa`,
   alarm: "Allarme",
   alarmLine: (says) => `Allarme: ${says.toLowerCase()}`,
   alarmIs: {

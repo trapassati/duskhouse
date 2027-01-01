@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+Who is home.
+
+- A line under the greeting shows the people of Home Assistant, with their photos, and tells who is home. Touch it to see where each one is, with the name of the zone.
+- Each person chooses whom to see, or hides the line, under **More > Customize**.
+- Those whom no phone or tracker follows are left out, such as the users made for a service. Duskhouse only shows where people are: it turns nothing on or off.
+
 ## 0.9.0
 
 A dog in the garden.

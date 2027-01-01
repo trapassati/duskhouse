@@ -4,7 +4,7 @@ import type { Hass } from "./types";
 export const BLOCKS = ["scenes", "music", "rooms", "cameras"] as const;
 export type Block = (typeof BLOCKS)[number];
 /** What can be hidden. The rooms stay, as the alerts are beside them; each can be hidden by itself. */
-export type Part = "energy" | "alarm" | "dog" | "gates" | Exclude<Block, "rooms"> | "effects";
+export type Part = "people" | "energy" | "alarm" | "dog" | "gates" | Exclude<Block, "rooms"> | "effects";
 
 /** How a person wants the page. Only what differs from the usual is kept. */
 export interface HomePrefs {
@@ -12,6 +12,8 @@ export interface HomePrefs {
   order?: Block[];
   /** The areas whose cards are not shown. */
   rooms?: string[];
+  /** The people who are not shown. */
+  people?: string[];
 }
 
 export interface Prefs {
