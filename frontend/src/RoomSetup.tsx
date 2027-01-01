@@ -45,7 +45,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
     const ids = devices.map(({ id }) => id);
     const switches = likelyLights(hass, ids);
     const readable = onlySwitches ? switches : [...ids.filter((id) => !isSwitch(id)), ...switches];
-    const found = roomsFrom(dashboard.config, readable, hass.areas);
+    const found = roomsFrom(dashboard.config, readable, hass);
     const count = Object.keys(found.entities).length;
     setNewRooms((before) => ({ ...before, ...found.rooms }));
     // What was hidden on purpose stays hidden.

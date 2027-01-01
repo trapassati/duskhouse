@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.7
+
+- A device that is in more tabs of a dashboard goes to the room that has its name, instead of the first one. Tabs with only an icon are read too.
+
 ## 0.0.6
 
 A guided first run.

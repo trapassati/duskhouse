@@ -75,7 +75,7 @@ describe("light calls", () => {
 describe("rooms from a dashboard", () => {
   const hass = pretendHome();
   const ids = placeable(hass).map((state) => state.entity_id);
-  const found = roomsFrom(pretendDashboard, ids, hass.areas);
+  const found = roomsFrom(pretendDashboard, ids, hass);
 
   it("reads sections, headings, cards and views, but not kinds of device", () => {
     expect(found).toEqual({
@@ -96,7 +96,7 @@ describe("rooms from a dashboard", () => {
         { title: "Kitchen", cards: [{ type: "grid", cards: [{ entities: ["light.porch"] }] }] },
       ],
     };
-    expect(roomsFrom(config, ids, hass.areas).entities).toEqual({ "light.porch": "kitchen" });
+    expect(roomsFrom(config, ids, hass).entities).toEqual({ "light.porch": "kitchen" });
   });
 
   it("hides devices and falls back to the area when a saved one is gone", () => {
@@ -105,8 +105,37 @@ describe("rooms from a dashboard", () => {
     expect(rooms[3].lights.map((light) => light.id)).toEqual(["light.desk"]);
   });
 
+  it("puts a device in the tab with its name, wherever else it is", () => {
+    const states = Object.fromEntries(
+      [
+        ["switch.hall", "Hallway"],
+        ["switch.closet", "Closet"],
+        ["light.lamp", "Study lamp"],
+        ["light.spot", "Spot"],
+      ].map(([id, friendly_name]) => [id, { entity_id: id, state: "on", attributes: { friendly_name } }]),
+    );
+    const config = {
+      views: [
+        { title: "Kitchen", cards: [{ title: "Spot", entities: ["switch.hall", "light.spot", "light.lamp"] }] },
+        { title: "Hallway", icon: "mdi:home", cards: [{ entity: "switch.hall" }] },
+        { title: "Bedroom", cards: [{ entity: "switch.closet" }] },
+        { path: "closet", icon: "mdi:wardrobe", cards: [] },
+        { title: "Study", cards: [{ entity: "light.lamp" }] },
+      ],
+    };
+    expect(roomsFrom(config, Object.keys(states), { areas: hass.areas, states })).toEqual({
+      rooms: { "room:hallway": { name: "Hallway" }, "room:closet": { name: "Closet" } },
+      entities: {
+        "switch.hall": "room:hallway",
+        "switch.closet": "room:closet",
+        "light.lamp": "study",
+        "light.spot": "kitchen",
+      },
+    });
+  });
+
   it("does without a dashboard", () => {
-    expect(roomsFrom({ strategy: { type: "home" } }, ids, hass.areas).entities).toEqual({});
+    expect(roomsFrom({ strategy: { type: "home" } }, ids, hass).entities).toEqual({});
   });
 });
 

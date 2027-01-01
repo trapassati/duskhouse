@@ -44,6 +44,13 @@ const isHeading = (card: Json): boolean =>
   ["heading", "custom:mushroom-title-card", "custom:bubble-card"].includes(String(card.type ?? "")) &&
   titleOf(card) !== null;
 
+/** A tab with only an icon may still have a name in its address. */
+function viewTitle(view: Json): string | undefined {
+  if (typeof view.title === "string" && view.title.trim()) return view.title;
+  const path = String(view.path ?? "").replace(/[-_]+/g, " ").trim();
+  return /^\p{L}[\p{L} ]+$/u.test(path) ? path[0].toUpperCase() + path.slice(1) : undefined;
+}
+
 /** Every device with the titles above it, the nearest first. */
 function placesIn(config: Json): Map<string, string[][]> {
   const places = new Map<string, string[][]>();
@@ -72,7 +79,7 @@ function placesIn(config: Json): Map<string, string[][]> {
       else if (isObject(value)) visit(value, under);
     }
   };
-  for (const view of list(config.views)) if (isObject(view)) visit(view, []);
+  for (const view of list(config.views)) if (isObject(view)) visit({ ...view, title: viewTitle(view) }, []);
   return places;
 }
 
@@ -102,24 +109,40 @@ export interface Found {
   entities: Record<string, string>;
 }
 
-/** Where a dashboard puts some devices. Rooms with the name of an area become that area. */
-export function roomsFrom(config: unknown, ids: string[], areas: Hass["areas"]): Found {
+/**
+ * Where a dashboard puts some devices. Rooms with the name of an area become
+ * that area. A device can be in more tabs, such as the light of the hallway in
+ * that of the garden: the tab that has its name is its room.
+ */
+export function roomsFrom(config: unknown, ids: string[], { areas, states }: Pick<Hass, "areas" | "states">): Found {
   const found: Found = { rooms: {}, entities: {} };
   if (!isObject(config)) return found;
   const byName = new Map(Object.values(areas).map((area) => [plain(area.name), area.area_id]));
   const places = placesIn(config);
+  const tabs = new Map<string, string>();
+  for (const view of list(config.views)) {
+    const title = tidy((isObject(view) && viewTitle(view)) || "");
+    if (plain(title) && !NOT_ROOMS.test(plain(title))) tabs.set(plain(title), title);
+  }
+  const put = (id: string, name: string) => {
+    const area = byName.get(plain(name));
+    const room = area ?? `room:${plain(name)}`;
+    if (!area) found.rooms[room] ??= { name };
+    found.entities[id] = room;
+  };
   for (const id of ids) {
-    const titles = (places.get(id) ?? []).map((above) => above.map(tidy).filter((title) => plain(title)));
-    const area = titles.flat().find((title) => byName.has(plain(title)));
-    if (area) {
-      found.entities[id] = byName.get(plain(area))!;
+    if (!places.has(id)) continue;
+    const called = plain(String(states[id]?.attributes.friendly_name ?? ""));
+    if (tabs.has(called)) {
+      put(id, tabs.get(called)!);
       continue;
     }
-    const name = titles.map((above) => above.find((title) => !NOT_ROOMS.test(plain(title)))).find(Boolean);
-    if (!name) continue;
-    const room = `room:${plain(name)}`;
-    found.rooms[room] ??= { name };
-    found.entities[id] = room;
+    const titles = (places.get(id) ?? []).map((above) => above.map(tidy).filter((title) => plain(title)));
+    const above = titles.flat();
+    const named = above.find((title) => tabs.has(plain(title)) && ` ${called} `.includes(` ${plain(title)} `));
+    const area = above.find((title) => byName.has(plain(title)));
+    const name = named ?? area ?? titles.map((above) => above.find((title) => !NOT_ROOMS.test(plain(title)))).find(Boolean);
+    if (name) put(id, name);
   }
   return found;
 }
