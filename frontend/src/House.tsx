@@ -60,8 +60,19 @@ const Fade = ({ id, of: [from, to], angle = 90 }: { id: string; of: [string, str
   </linearGradient>
 );
 
-const Tree = ({ x, y, size, fill }: { x: number; y: number; size: number; fill: string }) => (
-  <g transform={`translate(${x} ${y}) scale(${size})`}>
+interface Place {
+  x: number;
+  y: number;
+  /** How wide and how high. */
+  size: string;
+}
+/** The near tree is almost as high as the roof. */
+const NEAR: Place = { x: 76, y: 368, size: "1.34 1.62" };
+const FAR: Place = { x: 138, y: 362, size: "1 1.22" };
+const placed = ({ x, y, size }: Place) => `translate(${x} ${y}) scale(${size})`;
+
+const Tree = ({ at, fill }: { at: Place; fill: string }) => (
+  <g transform={placed(at)}>
     <path d="M-4 0L-2.5 -62H2.5L4 0Z" fill="url(#trunk)" />
     <path d="M0 -40L14 -56M0 -50L-12 -64" stroke="url(#trunk)" strokeWidth="3" strokeLinecap="round" />
     <path
@@ -148,9 +159,9 @@ export const House = memo(function House({ moment, glows, snow, smoke, dog }: Pr
           </radialGradient>
         </defs>
         <ellipse cx="306" cy="368" rx="306" ry="24" fill="url(#ground)" />
-        <Tree x={132} y={362} size={0.72} fill="url(#far)" />
+        <Tree at={FAR} fill="url(#far)" />
         <Walls />
-        <Tree x={70} y={368} size={1} fill="url(#leaf)" />
+        <Tree at={NEAR} fill="url(#leaf)" />
         <path d="M500 366Q502 350 518 350Q526 340 540 346Q556 338 566 350Q584 350 584 366Z" fill="url(#leaf)" />
         {PANES.map(({ x, y, width, height, door }, i) => (
           <rect key={i} x={x} y={y} width={width} height={height} rx="2" fill={door ? "url(#roof)" : "url(#glass)"} />
@@ -207,8 +218,8 @@ export const House = memo(function House({ moment, glows, snow, smoke, dog }: Pr
         <path d="M164 213L303 80Q310 74 317 80L456 213Q452 219 446 213L432 202Q424 202 418 189L384 158Q376 158 370 146L338 117Q330 116 310 97Q292 116 284 119L250 148Q244 158 236 160L202 190Q196 202 188 203L174 215Q168 219 164 213Z" />
         <path d="M411 236Q412 227 424 228Q490 222 566 228Q579 228 579 237Q572 243 564 238Q548 236 540 241Q528 244 518 238H466Q456 244 446 239Q426 237 411 236Z" />
         <path d="M369 86Q370 76 391 76Q412 76 413 86Q402 91 391 87Q380 91 369 86Z" />
-        <path d="M30 246Q36 219 70 217Q104 219 110 246Q104 262 94 250Q84 244 76 254Q64 262 56 250Q42 246 30 246Z" />
-        <path d="M103 277Q107 255 132 254Q157 255 161 277Q152 284 146 277Q134 274 128 281Q116 286 103 277Z" />
+        <path transform={`${placed(NEAR)} translate(-70 -368)`} d="M30 246Q36 219 70 217Q104 219 110 246Q104 262 94 250Q84 244 76 254Q64 262 56 250Q42 246 30 246Z" />
+        <path transform={`${placed(FAR)} scale(1.39) translate(-132 -362)`} d="M103 277Q107 255 132 254Q157 255 161 277Q152 284 146 277Q134 274 128 281Q116 286 103 277Z" />
         <path d="M0 372Q60 358 150 363Q300 356 440 363Q560 358 600 372Q520 384 300 384Q80 384 0 372Z" />
       </svg>
     </div>
