@@ -3,6 +3,8 @@ import { pretendHome } from "./pretend";
 
 const query = new URLSearchParams(location.search);
 const hass = pretendHome(query.get("lang") ?? navigator.language, (hass) => setTimeout(() => Object.assign(panel, { hass }), 120));
+// The guide opens by itself only when asked, with ?first.
+if (!query.has("first")) void hass.callWS({ type: "duskhouse/rooms/save", config: { entities: {} } });
 const weather = query.get("weather");
 if (weather) hass.states["weather.home"].state = weather;
 const temperature = query.get("temperature");

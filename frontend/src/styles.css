@@ -21,10 +21,13 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 button:focus-visible,
-[role="dialog"]:focus-visible {
+select:focus-visible,
+summary:focus-visible {
   outline: 3px solid #b9d5ff;
   outline-offset: 2px;
 }
+/* A panel takes the focus for screen readers; its ring would only frame it. */
+[role="dialog"]:focus-visible { outline: none; }
 
 /* The sky: five colours for each moment, blended as soft light. */
 .sky {

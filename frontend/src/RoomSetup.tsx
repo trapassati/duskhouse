@@ -16,10 +16,12 @@ interface Props {
   t: Strings;
   onKept: (own: OwnRooms) => void;
   onClose: () => void;
+  /** Present in the first run, where this is one step. */
+  step?: { label: string; onNext: () => void };
 }
 
 /** Puts every device in its room, starting from what a dashboard says. */
-export function RoomSetup({ hass, own, gates, t, onKept, onClose }: Props) {
+export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props) {
   const devices = useMemo(
     () =>
       placeable(hass)
@@ -77,7 +79,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose }: Props) {
     setBusy(true);
     try {
       await work();
-      onClose();
+      (step?.onNext ?? onClose)();
     } catch {
       setMessage(t.roomsNotSaved);
       setBusy(false);
@@ -100,7 +102,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose }: Props) {
 
   const secondary = "min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold disabled:opacity-50";
   return (
-    <Sheet title={t.roomSetup} t={t} onClose={onClose}>
+    <Sheet title={t.roomSetup} subtitle={step?.label} t={t} onClose={onClose}>
       <p className="px-1.5 text-[15px]">{t.roomSetupHint}</p>
       <p role="status" className="mt-3 px-1.5 text-[15px] font-semibold">
         {message ?? (dashboards ? "" : t.reading)}
@@ -160,14 +162,21 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose }: Props) {
         </Group>
         );
       })}
-      <div className="sticky bottom-0 mt-5 flex flex-col gap-2">
+      <div className="sticky bottom-0 mt-5 flex gap-2">
         <button
-          disabled={busy || !dashboards || changed === 0}
-          onClick={() => attempt(() => saveRooms(hass, own, draft, newRooms, onKept))}
-          className="min-h-14 w-full rounded-[20px] bg-white text-base font-semibold text-ink shadow-lg disabled:bg-white/60"
+          disabled={busy || !dashboards || (changed === 0 && !step)}
+          onClick={() =>
+            changed === 0 ? step?.onNext() : attempt(() => saveRooms(hass, own, draft, newRooms, onKept))
+          }
+          className="min-h-14 flex-1 rounded-[20px] bg-white text-base font-semibold text-ink shadow-lg disabled:bg-white/60"
         >
-          {t.saveRooms(changed)}
+          {changed === 0 && step ? t.next : t.saveRooms(changed)}
         </button>
+        {step && changed > 0 && (
+          <button disabled={busy} onClick={step.onNext} className="min-h-14 rounded-[20px] bg-[#1c1a5c] px-6 text-base font-semibold shadow-lg">
+            {t.skip}
+          </button>
+        )}
       </div>
       {own?.undo && (
         <button

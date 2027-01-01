@@ -31,6 +31,34 @@ function gateOf(hass: Hass, kind: GateKind, id: string): Gate {
   return { id, kind, available, state, action };
 }
 
+const OPENERS = ["cover", "lock", "button", "input_button", "switch", "script"];
+const GATELIKE = /gate|door|garage|intercom|cancell|porta|portone|citofon|carraio|pedonal|ingresso|serratur/i;
+
+export interface Opener {
+  id: string;
+  name: string;
+  likely: boolean;
+}
+
+/** What could open a gate, by name. */
+export const openersOf = (hass: Hass): Opener[] =>
+  Object.values(hass.states)
+    .filter(({ entity_id: id }) => OPENERS.includes(id.split(".")[0]))
+    .filter(({ entity_id: id }) => !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
+    .map(({ entity_id: id, attributes }) => {
+      const name = String(attributes.friendly_name ?? id);
+      const likely =
+        id.startsWith("lock.") ||
+        ["gate", "garage", "door"].includes(String(attributes.device_class)) ||
+        (!id.startsWith("script.") && GATELIKE.test(name));
+      return { id, name, likely };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+/** Writes the gates in the options of the integration. */
+export const saveGates = (hass: Hass, gate: string | null, pedestrian_gate: string | null): Promise<unknown> =>
+  hass.callWS({ type: "duskhouse/gates/save", gate, pedestrian_gate });
+
 /** The gates chosen in the options, the driveway one first. */
 export const gatesOf = (hass: Hass, config: PanelConfig): Gate[] => [
   ...(config.gate ? [gateOf(hass, "car", config.gate)] : []),

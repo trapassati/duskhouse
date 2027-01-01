@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readOwnRooms } from "./areas";
+import { readOwnRooms, skipRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
 import { camerasOf } from "./cameras";
 import { ClimateSheet, THERMOMETER } from "./ClimateRows";
+import { FirstRun } from "./FirstRun";
 import { GateSheet } from "./GateSheet";
 import { gateService, gatesOf, type Gate, type GateKind } from "./gates";
 import { House } from "./House";
@@ -43,7 +44,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "setup" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "setup" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -72,11 +73,16 @@ export function App({ hass, narrow, config }: Props) {
   // Undefined until Home Assistant answers, so that no device shows up in the wrong room.
   const [own, setOwn] = useState<OwnRooms | null>();
   useEffect(() => {
-    readOwnRooms(latest.current).then(setOwn);
+    readOwnRooms(latest.current).then((own) => {
+      setOwn(own);
+      if (own === null && latest.current.user?.is_admin) setOpen({ panel: "guide" });
+    });
   }, []);
-  const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own));
   const cameras = useSteady(camerasOf(hass));
   const gates = gatesOf(hass, config);
+  // A switch that opens a gate must never go with the lights.
+  const lights = own?.lights?.filter((id) => !gates.some((gate) => gate.id === id));
+  const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own && { ...own, lights }));
   const weather = outdoors(hass, config);
   const moment = momentOf(hass, now.getHours());
   const condition = trial ?? weather.condition;
@@ -103,6 +109,10 @@ export function App({ hass, narrow, config }: Props) {
   const openRoom = useCallback((id: string) => show({ panel: "room", id }), []);
   const openCamera = useCallback((id: string) => show({ panel: "camera", id }), []);
   const close = () => {
+    if (open?.panel === "guide" && !own) {
+      setOwn({ entities: {} });
+      skipRooms(latest.current).catch(() => undefined);
+    }
     setOpen(null);
     // The page is inert until the panel is gone.
     requestAnimationFrame(() => (opener.current as HTMLElement | null)?.focus({ preventScroll: true }));
@@ -157,7 +167,7 @@ export function App({ hass, narrow, config }: Props) {
       data-moment={moment}
       data-paused={hidden || undefined}
       data-cameras={cameras.length > 0 || undefined}
-      onKeyDown={(event) => event.key === "Escape" && open && close()}
+      onKeyDown={(event) => event.key === "Escape" && open && open.panel !== "guide" && close()}
       className="sky relative h-full overflow-hidden font-sans text-white tabular-nums antialiased"
     >
       <Tone condition={condition} />
@@ -233,9 +243,20 @@ export function App({ hass, narrow, config }: Props) {
           onClose={close}
           onOptions={hass.user?.is_admin ? openOptions : undefined}
           onRooms={openSetup}
+          onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
         />
       )}
       {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} gates={gates.map(({ id }) => id)} t={t} onKept={setOwn} onClose={close} />}
+      {open?.panel === "guide" && (
+        <FirstRun
+          hass={hass}
+          own={own ?? null}
+          config={config}
+          t={t}
+          onKept={setOwn}
+          onClose={close}
+        />
+      )}
       {open?.panel === "lights" && <LightsSheet rooms={rooms} {...sheet} />}
       {open?.panel === "climate" && (
         <ClimateSheet
@@ -260,7 +281,9 @@ export function App({ hass, narrow, config }: Props) {
       )}
       {watched.length > 0 && <CameraSheet cameras={watched} t={t} getHass={getHass} onClose={close} />}
       {room && <RoomSheet room={room} language={hass.language} {...sheet} />}
-      <Bar label={t.actions} items={items} active={open?.panel ?? null} onPick={pick} />
+      {open?.panel !== "guide" && (
+        <Bar label={t.actions} items={items} active={open?.panel ?? null} onPick={pick} />
+      )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { isHomePage, setHomePage } from "./homepage";
+import { HomeButton } from "./HomeButton";
 import type { Strings } from "./i18n";
 import { CONDITIONS, type Condition } from "./model";
 import { Sheet } from "./Sheet";
@@ -14,51 +13,16 @@ interface Props {
   /** Opens the options of the integration; absent for people who cannot change them. */
   onOptions?: () => void;
   onRooms?: () => void;
+  onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms }: Props) {
-  const [home, setHome] = useState<boolean | null>(null);
-  const [message, setMessage] = useState(t.homeHint);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    isHomePage(hass).then(
-      (on) => {
-        setHome(on);
-        if (on) setMessage(t.homeDone);
-      },
-      () => setHome(false),
-    );
-    // Read once, when the panel opens: `hass` changes at every state change.
-  }, []);
-
-  const toggleHome = async () => {
-    setBusy(true);
-    try {
-      await setHomePage(hass, !home);
-      setHome(!home);
-      setMessage(home ? t.homeHint : t.homeDone);
-    } catch {
-      setMessage(t.homeError);
-    }
-    setBusy(false);
-  };
-
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
   return (
     <Sheet title={t.settings} t={t} onClose={onClose}>
-        <button
-          onClick={toggleHome}
-          disabled={busy || home === null}
-          className={`min-h-14 w-full rounded-[20px] text-base font-semibold disabled:opacity-60 ${home ? "bg-[#100f3c]/70" : "bg-white text-ink"}`}
-        >
-          {home ? t.dropHome : t.useHome}
-        </button>
-        <p role="status" className="mt-3 px-1.5 text-[15px]">
-          {message}
-        </p>
+        <HomeButton hass={hass} t={t} />
         {onRooms && (
           <button
             onClick={onRooms}
@@ -73,6 +37,14 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms 
             className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
           >
             {t.options}
+          </button>
+        )}
+        {onGuide && (
+          <button
+            onClick={onGuide}
+            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.guide}
           </button>
         )}
         <h2 className="mt-6 px-1.5 text-base font-semibold">{t.effects}</h2>

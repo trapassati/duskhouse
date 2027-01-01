@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateService, gatesOf } from "./gates";
+import { gateService, gatesOf, openersOf } from "./gates";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { planFor, saveRooms, undoRooms } from "./areas";
@@ -241,6 +241,17 @@ describe("climate", () => {
 });
 
 describe("gates", () => {
+  it("lists what can open one, the likely ones marked, without settings", () => {
+    const hass = pretendHome();
+    hass.states["switch.led"] = { entity_id: "switch.led", state: "on", attributes: {} };
+    hass.entities["switch.led"] = { entity_id: "switch.led", entity_category: "config" };
+    hass.states["script.night"] = { entity_id: "script.night", state: "off", attributes: { friendly_name: "Close the gate" } };
+    const openers = openersOf(hass);
+    expect(openers.find(({ id }) => id === "lock.intercom")?.likely).toBe(true);
+    expect(openers.find(({ id }) => id === "script.night")?.likely).toBe(false);
+    expect(openers.some(({ id }) => id === "switch.led")).toBe(false);
+  });
+
   const gate = (id: string, state: string, supported_features = 0) => {
     const hass = pretendHome();
     hass.states[id] = { entity_id: id, state, attributes: { supported_features } };

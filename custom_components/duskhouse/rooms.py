@@ -1,4 +1,4 @@
-"""What Duskhouse remembers about rooms, beside the areas."""
+"""What people set in the app: the rooms, beside the areas, and the gates."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
+from .const import CONF_GATE, CONF_PEDESTRIAN_GATE, DOMAIN
 
 STORAGE_VERSION = 1
 
@@ -45,6 +45,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     """Let the app read and save the rooms."""
     websocket_api.async_register_command(hass, ws_get_rooms)
     websocket_api.async_register_command(hass, ws_save_rooms)
+    websocket_api.async_register_command(hass, ws_save_gates)
 
 
 @websocket_api.websocket_command({probatio.Required("type"): "duskhouse/rooms/get"})
@@ -69,4 +70,30 @@ async def ws_save_rooms(
 ) -> None:
     """Save the rooms for everyone."""
     await rooms_store(hass).async_save(msg["config"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "duskhouse/gates/save",
+        probatio.Required(CONF_GATE): probatio.Any(str, None),
+        probatio.Required(CONF_PEDESTRIAN_GATE): probatio.Any(str, None),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_save_gates(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Save the gates in the options, where they can also be changed."""
+    entry = next(iter(hass.config_entries.async_entries(DOMAIN)), None)
+    if entry is None:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_NOT_FOUND, "Duskhouse is not set up"
+        )
+        return
+    gates = {key: msg[key] for key in (CONF_GATE, CONF_PEDESTRIAN_GATE)}
+    options = {key: value for key, value in entry.options.items() if key not in gates}
+    options |= {key: value for key, value in gates.items() if value}
+    hass.config_entries.async_update_entry(entry, options=options)
     connection.send_result(msg["id"])

@@ -107,6 +107,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);
       if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
+      if (message.type === "duskhouse/gates/save") return null as T;
       if (message.type === "duskhouse/rooms/save") return (stored.rooms = message.config) as T;
       if (message.type === "config/entity_registry/list") return Object.values(hass.entities) as never;
       if (message.type === "config/area_registry/create") {

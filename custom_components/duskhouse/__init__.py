@@ -32,20 +32,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_register_commands(hass)
         hass.data[DATA_STATIC] = True
 
-    integration = await async_get_integration(hass, DOMAIN)
-    await panel_custom.async_register_panel(
-        hass,
-        frontend_url_path=PANEL_URL_PATH,
-        webcomponent_name=PANEL_COMPONENT,
-        sidebar_title=PANEL_TITLE,
-        sidebar_icon=PANEL_ICON,
-        # The version makes browsers fetch the new file after an update.
-        module_url=f"{STATIC_URL}/duskhouse-panel.js?v={integration.version}",
-        config=dict(entry.options),
-        require_admin=False,
-        # The app draws behind the notch and keeps its own content clear of it.
-        handle_safe_area=True,
-    )
+    await _async_show_panel(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
@@ -61,6 +48,26 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await rooms_store(hass).async_remove()
 
 
+async def _async_show_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Put the app in the sidebar, in place of the one that is there."""
+    integration = await async_get_integration(hass, DOMAIN)
+    # Nothing waits between the two, so that a page that is open never misses it.
+    frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_COMPONENT,
+        sidebar_title=PANEL_TITLE,
+        sidebar_icon=PANEL_ICON,
+        # The version makes browsers fetch the new file after an update.
+        module_url=f"{STATIC_URL}/duskhouse-panel.js?v={integration.version}",
+        config=dict(entry.options),
+        require_admin=False,
+        # The app draws behind the notch and keeps its own content clear of it.
+        handle_safe_area=True,
+    )
+
+
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload, so that the panel gets the new options."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    """Give the panel the new options."""
+    await _async_show_panel(hass, entry)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.6
+
+A guided first run.
+
+- The first time an administrator opens Duskhouse, three steps set the rooms, the gates and the home page. Each can be skipped, and **More > Start the guide again** brings them back.
+- Gates can be chosen inside Duskhouse, with the likely ones first. They are still in the options of the integration too.
+- A switch chosen as a gate is never treated as a light.
+
 ## 0.0.5
 
 Climate, ventilation and wall switches.
