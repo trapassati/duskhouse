@@ -17,11 +17,22 @@ export interface Hass {
   states: Record<string, EntityState>;
   entities: Record<string, EntityEntry>;
   devices: Record<string, { area_id?: string | null }>;
-  areas: Record<string, { area_id: string; name: string }>;
+  areas: Record<
+    string,
+    { area_id: string; name: string; icon?: string | null; temperature_entity_id?: string | null }
+  >;
   language: string;
+  user?: { is_admin: boolean };
   dockedSidebar?: "docked" | "always_hidden" | "auto";
   config: { unit_system: { temperature: string } };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
+  /** Shows a message by itself when the service fails. */
+  callService(
+    domain: string,
+    service: string,
+    data?: Record<string, unknown>,
+    target?: { entity_id: string[] },
+  ): Promise<unknown>;
 }
 
 /** What the integration passes to the panel: the options of the entry. */

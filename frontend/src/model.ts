@@ -42,45 +42,6 @@ export type Moment = "day" | "dusk" | "night";
 const usable = (state?: EntityState): state is EntityState =>
   !!state && state.state !== "unavailable" && state.state !== "unknown";
 
-/**
- * The glow of every room that has lights, in alphabetical order, so a window
- * always belongs to the same room. Lights without an area share the last one.
- */
-export function roomGlows(hass: Hass): { glows: Glow[]; lightsOn: number } {
-  const rooms = new Map<string, EntityState[]>();
-  for (const entry of Object.values(hass.entities)) {
-    // Status LEDs and the like carry a category: they do not light a room.
-    if (!entry.entity_id.startsWith("light.") || entry.hidden || entry.entity_category) continue;
-    const state = hass.states[entry.entity_id];
-    if (!usable(state)) continue;
-    const area = entry.area_id ?? (entry.device_id && hass.devices[entry.device_id]?.area_id) ?? "";
-    const key = area || "";
-    rooms.set(key, [...(rooms.get(key) ?? []), state]);
-  }
-  const name = (id: string) => hass.areas[id]?.name ?? "";
-  const order = [...rooms.keys()].sort((a, b) =>
-    !a ? 1 : !b ? -1 : name(a).localeCompare(name(b)) || a.localeCompare(b),
-  );
-  let lightsOn = 0;
-  const glows = order.map((key) => {
-    const on = (rooms.get(key) ?? []).filter((light) => light.state === "on");
-    lightsOn += on.length;
-    return glowOf(on);
-  });
-  return { glows, lightsOn };
-}
-
-function glowOf(on: EntityState[]): Glow {
-  if (!on.length) return { level: 0, color: WARM };
-  const level =
-    on.reduce((sum, light) => {
-      const brightness = light.attributes.brightness;
-      return sum + (typeof brightness === "number" ? brightness / 255 : 1);
-    }, 0) / on.length;
-  const rgb = on.map((light) => light.attributes.rgb_color).find(Array.isArray);
-  return { level, color: rgb ? `rgb(${rgb.join(", ")})` : WARM };
-}
-
 /** Shares the rooms out among the windows; with more rooms, windows are shared. */
 export function windowGlows(glows: Glow[], windows: number): Glow[] {
   return Array.from({ length: windows }, (_, window) =>

@@ -1,31 +1,70 @@
 import { describe, expect, it } from "vitest";
 import { isHomePage, setHomePage } from "./homepage";
-import { momentOf, outdoors, roomGlows, windowGlows } from "./model";
+import { momentOf, outdoors, windowGlows } from "./model";
 import { pretendHome } from "./pretend";
+import { callsFor, colorCall, glowsOf, lightsOn, roomsOf, swatchesFor, SWATCHES } from "./rooms";
 
 describe("rooms", () => {
-  it("leaves out status LEDs, hidden and unavailable lights", () => {
+  it("leaves out status LEDs, hidden lights and groups of listed lights", () => {
     const hass = pretendHome();
-    hass.states["light.led"] = { entity_id: "light.led", state: "on", attributes: {} };
-    hass.entities["light.led"] = { entity_id: "light.led", entity_category: "config" };
-    hass.states["light.old"] = { entity_id: "light.old", state: "unavailable", attributes: {} };
-    hass.entities["light.old"] = { entity_id: "light.old" };
-    expect(roomGlows(hass)).toEqual(roomGlows(pretendHome()));
+    const add = (id: string, entry = {}, attributes = {}) => {
+      hass.states[id] = { entity_id: id, state: "on", attributes };
+      hass.entities[id] = { entity_id: id, ...entry };
+    };
+    add("light.led", { entity_category: "config" });
+    add("light.secret", { hidden: true });
+    add("light.group", { area_id: "kitchen" }, { entity_id: ["light.worktop", "light.table"] });
+    expect(roomsOf(hass)).toEqual(roomsOf(pretendHome()));
   });
 
   it("finds the area through the device and puts lights without one last", () => {
-    const hass = pretendHome();
-    const { glows, lightsOn } = roomGlows(hass);
-    expect(lightsOn).toBe(4);
-    // Bedroom, Kitchen, Living room, Study, then the lights without an area.
+    const rooms = roomsOf(pretendHome());
+    expect(rooms.map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Kitchen", "Living room", "Study", ""]);
+    expect(rooms.map((room) => room.temperature)).toEqual([22.3, 19.6, null, 21.4, null, null]);
+    expect(rooms[2].lights.map((light) => light.name)).toEqual(["Table", "Worktop"]);
+    expect(lightsOn(rooms)).toBe(4);
+    const glows = glowsOf(rooms);
     expect(glows.map((glow) => glow.level > 0)).toEqual([false, true, true, false, true]);
     expect(glows[1].color).toBe("rgb(255, 240, 220)");
+  });
+
+  it("keeps an unavailable light in its room but never calls it", () => {
+    const hass = pretendHome();
+    hass.states["light.desk"].state = "unavailable";
+    const study = roomsOf(hass).find((room) => room.id === "study")!;
+    expect(study.lights[0].available).toBe(false);
+    expect(callsFor(study.lights, "on")).toEqual([]);
   });
 
   it("shares windows when there are more rooms than windows", () => {
     const glow = (level: number) => ({ level, color: "x" });
     expect(windowGlows([glow(0), glow(0.2), glow(0.9)], 2).map((w) => w.level)).toEqual([0.9, 0.2]);
     expect(windowGlows([], 3).map((w) => w.level)).toEqual([0, 0, 0]);
+  });
+});
+
+describe("light calls", () => {
+  const room = (id: string) => roomsOf(pretendHome()).find((room) => room.id === id)!.lights;
+
+  it("dims only the lights that are on", () => {
+    expect(callsFor(room("living"), 40)).toEqual([
+      { service: "turn_on", data: { brightness_pct: 40 }, ids: ["light.floor_lamp"] },
+    ]);
+  });
+
+  it("turns on a dark room, without a brightness for lights that have none", () => {
+    expect(callsFor(room("bedroom"), 40)[0].data).toEqual({ brightness_pct: 40 });
+    expect(callsFor(room("study"), 40)).toEqual([{ service: "turn_on", data: {}, ids: ["light.desk"] }]);
+    expect(callsFor(room("living"), "on")[0].ids).toEqual(["light.ceiling", "light.floor_lamp"]);
+    expect(callsFor(room("living"), 0)).toEqual([{ service: "turn_off", data: {}, ids: ["light.floor_lamp"] }]);
+  });
+
+  it("offers each light only the colours it has", () => {
+    const [table, worktop] = room("kitchen");
+    const lamp = room("living")[1];
+    expect([table, worktop, lamp].map((light) => swatchesFor(light).length)).toEqual([0, 4, 8]);
+    expect(colorCall(worktop, SWATCHES[0]).data).toEqual({ color_temp_kelvin: 2700 });
+    expect(colorCall(lamp, SWATCHES[6]).data).toEqual({ rgb_color: [50, 110, 255] });
   });
 });
 

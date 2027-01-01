@@ -1,0 +1,172 @@
+import { WARM, type Glow } from "./model";
+import type { EntityState, Hass } from "./types";
+
+export interface Light {
+  id: string;
+  name: string;
+  available: boolean;
+  on: boolean;
+  /** 0 to 100; a light that cannot be dimmed is 0 or 100. */
+  level: number;
+  dims: boolean;
+  color: string;
+  colors: boolean;
+  /** The range of whites in kelvin, or null. */
+  whites: [number, number] | null;
+}
+
+export interface Room {
+  /** The id of the area, or "" for the lights without one. */
+  id: string;
+  name: string;
+  icon: string | null;
+  temperature: number | null;
+  lights: Light[];
+}
+
+const number = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+function lightOf(state: EntityState): Light {
+  const { attributes } = state;
+  const modes = Array.isArray(attributes.supported_color_modes) ? attributes.supported_color_modes.map(String) : [];
+  const on = state.state === "on";
+  const brightness = number(attributes.brightness);
+  const rgb = attributes.rgb_color;
+  return {
+    id: state.entity_id,
+    name: String(attributes.friendly_name ?? state.entity_id),
+    available: on || state.state === "off",
+    on,
+    level: !on ? 0 : brightness === null ? 100 : Math.max(1, Math.round((brightness / 255) * 100)),
+    dims: modes.some((mode) => mode !== "onoff" && mode !== "unknown"),
+    color: Array.isArray(rgb) ? `rgb(${rgb.join(", ")})` : WARM,
+    colors: modes.some((mode) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(mode)),
+    whites: modes.includes("color_temp")
+      ? [number(attributes.min_color_temp_kelvin) ?? 2700, number(attributes.max_color_temp_kelvin) ?? 6500]
+      : null,
+  };
+}
+
+/**
+ * The areas that have lights or a temperature, in alphabetical order, so a
+ * window of the house always belongs to the same room. The lights without an
+ * area come last, in a room with an empty id, so that none goes missing.
+ */
+export function roomsOf(hass: Hass): Room[] {
+  const lights = new Map<string, EntityState[]>();
+  const climates = new Map<string, EntityState[]>();
+  for (const entry of Object.values(hass.entities)) {
+    const kind = entry.entity_id.startsWith("light.") ? lights : entry.entity_id.startsWith("climate.") ? climates : null;
+    // Status LEDs and the like carry a category: they do not light a room.
+    if (!kind || entry.hidden || entry.entity_category) continue;
+    const state = hass.states[entry.entity_id];
+    if (!state) continue;
+    const area = entry.area_id || (entry.device_id && hass.devices[entry.device_id]?.area_id) || "";
+    const key = hass.areas[area] ? area : "";
+    kind.set(key, [...(kind.get(key) ?? []), state]);
+  }
+
+  // A group of lights that are all listed would count them twice.
+  const listed = new Set([...lights.values()].flat().map((state) => state.entity_id));
+  const isGroup = ({ attributes: { entity_id: members } }: EntityState) =>
+    Array.isArray(members) && members.length > 0 && members.every((id) => listed.has(id));
+
+  const room = (id: string): Room => {
+    const area = hass.areas[id];
+    const sensor = area?.temperature_entity_id ? hass.states[area.temperature_entity_id] : undefined;
+    const measured = Number.parseFloat(sensor?.state ?? "");
+    const climate = (area && climates.get(id)) ?? [];
+    return {
+      id,
+      name: area?.name ?? "",
+      icon: area?.icon ?? null,
+      temperature: Number.isFinite(measured)
+        ? measured
+        : (climate.map((state) => number(state.attributes.current_temperature)).find((t) => t !== null) ?? null),
+      lights: (lights.get(id) ?? [])
+        .filter((state) => !isGroup(state))
+        .map(lightOf)
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    };
+  };
+  return [
+    ...Object.keys(hass.areas)
+      .map(room)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    room(""),
+  ].filter(({ id, lights, temperature }) => lights.length > 0 || (id !== "" && temperature !== null));
+}
+
+/** The brightness of some lights together: dimmable ones decide, if any is on. */
+export function levelOf(lights: Light[]): number {
+  const on = lights.filter((light) => light.on);
+  const dimmed = on.filter((light) => light.dims);
+  const counted = dimmed.length ? dimmed : on;
+  return counted.length ? Math.round(counted.reduce((sum, light) => sum + light.level, 0) / counted.length) : 0;
+}
+
+export const colorOf = (lights: Light[]): string =>
+  (lights.find((light) => light.on && light.color !== WARM) ?? lights.find((light) => light.on))?.color ?? WARM;
+
+export const lightsOn = (rooms: Room[]): number =>
+  rooms.reduce((sum, room) => sum + room.lights.filter((light) => light.on).length, 0);
+
+/** One glow for each room that has lights. */
+export const glowsOf = (rooms: Room[]): Glow[] =>
+  rooms
+    .filter((room) => room.lights.length > 0)
+    .map(({ lights }) => ({ level: levelOf(lights) / 100, color: colorOf(lights) }));
+
+export interface Call {
+  service: "turn_on" | "turn_off";
+  data: Record<string, unknown>;
+  ids: string[];
+}
+
+/**
+ * What to ask for when some lights go to a level. If a few are already on,
+ * only those change: dimming a room must not turn on its other lights.
+ */
+export function callsFor(lights: Light[], to: number | "on"): Call[] {
+  const usable = lights.filter((light) => light.available);
+  const ids = (some: Light[]) => some.map((light) => light.id);
+  const on = usable.filter((light) => light.on);
+  let calls: Call[];
+  if (to === "on") calls = [{ service: "turn_on", data: {}, ids: ids(usable) }];
+  else if (to <= 0) calls = [{ service: "turn_off", data: {}, ids: ids(on) }];
+  else {
+    const wanted = on.length ? on : usable;
+    calls = [
+      { service: "turn_on", data: { brightness_pct: Math.min(100, to) }, ids: ids(wanted.filter((l) => l.dims)) },
+      { service: "turn_on", data: {}, ids: ids(wanted.filter((l) => !l.dims && !l.on)) },
+    ];
+  }
+  return calls.filter((call) => call.ids.length > 0);
+}
+
+export const SWATCHES = [
+  { id: "candle", css: "#FFB45C", kelvin: 2200 },
+  { id: "warm", css: "#FFD29A", kelvin: 2700 },
+  { id: "neutral", css: "#FFF0DC", kelvin: 4000 },
+  { id: "cold", css: "#DCE8FF", kelvin: 6000 },
+  { id: "coral", css: "#FF7A66", rgb: [255, 90, 64] },
+  { id: "violet", css: "#B88CFF", rgb: [150, 80, 255] },
+  { id: "blue", css: "#6FA2FF", rgb: [50, 110, 255] },
+  { id: "green", css: "#7FD6A0", rgb: [60, 220, 120] },
+] as const;
+export type Swatch = (typeof SWATCHES)[number];
+
+/** The colours a light can take. */
+export const swatchesFor = (light: Light): Swatch[] =>
+  SWATCHES.filter((swatch) => light.colors || ("kelvin" in swatch && light.whites));
+
+export function colorCall(light: Light, swatch: Swatch): Call {
+  const hex = (at: number) => Number.parseInt(swatch.css.slice(at, at + 2), 16);
+  const data =
+    "rgb" in swatch
+      ? { rgb_color: [...swatch.rgb] }
+      : light.whites
+        ? { color_temp_kelvin: Math.min(light.whites[1], Math.max(light.whites[0], swatch.kelvin)) }
+        : { rgb_color: [hex(1), hex(3), hex(5)] };
+  return { service: "turn_on", data, ids: [light.id] };
+}

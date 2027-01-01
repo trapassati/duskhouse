@@ -43,3 +43,35 @@ jobs:
       - run: npm run build
       - name: The committed bundle is up to date
         run: git diff --exit-code -- ../custom_components/duskhouse/frontend
+      - name: The version is the same everywhere
+        working-directory: .
+        run: |
+          manifest=$(jq -r .version custom_components/duskhouse/manifest.json)
+          package=$(jq -r .version frontend/package.json)
+          changelog=$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)
+          echo "manifest $manifest, package $package, changelog $changelog"
+          [ "$manifest" = "$package" ] && [ "$manifest" = "$changelog" ]
+
+  # A new version on main, once every check has passed, becomes a release.
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [hassfest, marketplace, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the version if it is new
+        run: |
+          version=$(jq -r .version custom_components/duskhouse/manifest.json)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already published"
+            exit 0
+          fi
+          awk -v title="## $version" '$0 == title { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Duskhouse $version" --notes-file notes.md

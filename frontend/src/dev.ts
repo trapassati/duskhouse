@@ -2,7 +2,7 @@ import "./main";
 import { pretendHome } from "./pretend";
 
 const query = new URLSearchParams(location.search);
-const hass = pretendHome(query.get("lang") ?? navigator.language);
+const hass = pretendHome(query.get("lang") ?? navigator.language, (hass) => setTimeout(() => Object.assign(panel, { hass }), 120));
 const weather = query.get("weather");
 if (weather) hass.states["weather.home"].state = weather;
 const temperature = query.get("temperature");

@@ -1,0 +1,216 @@
+import { createElement, memo, useState } from "react";
+import { Dimmer } from "./Dimmer";
+import type { Strings } from "./i18n";
+import { Icon } from "./Icon";
+import { colorCall, colorOf, swatchesFor, type Call, type Light, type Room } from "./rooms";
+import { Sheet } from "./Sheet";
+
+export const BULB =
+  "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z";
+const HOME = "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5";
+/** For areas without an icon of their own, a guess from the name. */
+const GUESSES: [RegExp, string][] = [
+  [/kitchen|dining|cucina|pranzo/i, "M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 12h3M19 12h3M9 6V4M12 7V4M15 6V4"],
+  [/bath|toilet|bagno/i, "M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 19v2M17 19v2"],
+  [/bed|nursery|camera|letto/i, "M3 19v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M3 17h18M5 12V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5M9 12V9.5h6V12"],
+  [/living|lounge|soggiorno|salotto|sala/i, "M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"],
+  [/study|office|studio|ufficio/i, "M5 5h14v10H5zM2.5 19h19"],
+  [/entr|hall|ingresso|corridoio/i, "M6 21V4h12v17M3 21h18M14.5 12.5v.01"],
+  [/stair|scal[ae]/i, "M3 20h5v-5h5v-5h5V5h3"],
+  [/garden|yard|porch|patio|terrace|balcon|giardino|cortile|portico|terrazz/i, "M12 21v-7M12 14a5 5 0 0 1-5-5 5 5 0 0 1 10 0 5 5 0 0 1-5 5zM5 21h14"],
+];
+
+function RoomIcon({ room }: { room: Room }) {
+  // Home Assistant draws the icons chosen there.
+  if (room.icon && customElements.get("ha-icon"))
+    return createElement("ha-icon", { icon: room.icon, style: { "--mdc-icon-size": "22px", display: "flex" } });
+  const guess = GUESSES.find(([name]) => name.test(room.name))?.[1];
+  return <Icon path={room.id ? (guess ?? HOME) : BULB} size={22} />;
+}
+
+export const roomName = (room: Room, t: Strings): string => (room.id ? room.name : t.noRoom);
+const degrees = (room: Room, language: string): string =>
+  room.temperature === null
+    ? ""
+    : `${room.temperature.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}°`;
+
+interface ListProps {
+  rooms: Room[];
+  t: Strings;
+  language: string;
+  onCall: (calls: Call[]) => void;
+  onOpen: (id: string) => void;
+}
+
+/** One card for each room: a tap switches its lights, a drag dims them. */
+export const Rooms = memo(function Rooms({ rooms, t, language, onCall, onOpen }: ListProps) {
+  return (
+    <section aria-label={t.rooms}>
+      <h2 className="mb-3 text-[19px] font-semibold">{t.rooms}</h2>
+      {rooms.length === 0 && <p>{t.noRooms}</p>}
+      <div className="grid grid-cols-2 gap-2.5 @min-[600px]:grid-cols-3 @min-[600px]:gap-3.5 @min-[1200px]:grid-cols-4">
+        {rooms.map((room) => {
+          const name = roomName(room, t);
+          const dims = room.lights.some((light) => light.dims);
+          const face = (level: number) => (
+            <>
+              <span className="flex items-center gap-2.5">
+                <span
+                  className="grid size-[42px] shrink-0 place-items-center rounded-full"
+                  style={{
+                    background: level ? colorOf(room.lights) : "rgba(255, 255, 255, 0.18)",
+                    color: level ? "#0a0d1f" : undefined,
+                  }}
+                >
+                  <RoomIcon room={room} />
+                </span>
+                <span className="text-[19px] font-medium">{degrees(room, language)}</span>
+              </span>
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-[17px] font-medium">{name}</span>
+                <span className="text-[15px]">{level > 0 && dims ? `${level}%` : ""}</span>
+              </span>
+            </>
+          );
+          const inside =
+            "absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px]";
+          return (
+            <div
+              key={room.id}
+              className="relative h-[118px] overflow-hidden rounded-[24px] border border-white/24 bg-white/14"
+            >
+              {room.lights.length > 0 ? (
+                <Dimmer lights={room.lights} label={dims ? t.brightnessOf(name) : name} onCall={onCall} className={inside}>
+                  {face}
+                </Dimmer>
+              ) : (
+                <div className={inside}>{face(0)}</div>
+              )}
+              <button
+                aria-label={t.open(name)}
+                onClick={() => onOpen(room.id)}
+                className="absolute top-1.5 right-0.5 grid h-14 w-12 place-items-center rounded-[22px]"
+              >
+                <Icon path="M9 5l7 7-7 7" size={20} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+});
+
+function LightRow({ light, t, onCall }: { light: Light; t: Strings; onCall: (calls: Call[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const swatches = light.available ? swatchesFor(light) : [];
+  return (
+    <li>
+      <div className="relative flex min-h-15 overflow-hidden rounded-[20px] bg-white/12">
+        <Dimmer
+          lights={[light]}
+          label={light.dims ? t.brightnessOf(light.name) : light.name}
+          onCall={onCall}
+          className="relative flex min-w-0 flex-1 items-center gap-3 rounded-[20px] py-2 pr-4 pl-5"
+        >
+          {(level) => (
+            <>
+              <Icon path={BULB} size={23} />
+              <span className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">{light.name}</span>
+              <span className="text-[15px]">
+                {!light.available ? t.unavailable : !level ? t.off : light.dims ? `${level}%` : t.on}
+              </span>
+            </>
+          )}
+        </Dimmer>
+        {swatches.length > 0 && (
+          <button
+            aria-label={t.colorOf(light.name)}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="relative grid w-[54px] shrink-0 place-items-center rounded-[20px]"
+          >
+            <span className="size-6 rounded-full ring-3 ring-white/35" style={{ background: light.color }} />
+          </button>
+        )}
+      </div>
+      {open && swatches.length > 0 && (
+        <div className="mt-1.5 grid grid-cols-8">
+          {swatches.map((swatch) => (
+            <button
+              key={swatch.id}
+              aria-label={t.color[swatch.id]}
+              onClick={() => onCall([colorCall(light, swatch)])}
+              className="grid h-11 place-items-center rounded-full"
+            >
+              <span className="size-8 rounded-full" style={{ background: swatch.css }} />
+            </button>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+const secondary = "mt-3 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold";
+
+interface SheetProps {
+  t: Strings;
+  onCall: (calls: Call[]) => void;
+  onClose: () => void;
+  /** Opens a page of Home Assistant; absent for people who cannot change areas. */
+  onAreas?: (area: string) => void;
+}
+
+export function RoomSheet({ room, language, t, onCall, onClose, onAreas }: SheetProps & { room: Room; language: string }) {
+  const on = room.lights.filter((light) => light.on).length;
+  const name = roomName(room, t);
+  return (
+    <Sheet
+      title={name}
+      subtitle={[degrees(room, language), room.lights.length ? t.lights(on) : ""].filter(Boolean).join(", ")}
+      t={t}
+      onClose={onClose}
+    >
+      <ul className="flex flex-col gap-2.5">
+        {room.lights.map((light) => (
+          <LightRow key={light.id} light={light} t={t} onCall={onCall} />
+        ))}
+      </ul>
+      {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
+      {room.lights.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
+      {onAreas && (!room.id || room.lights.length === 0) && (
+        <button className={secondary} onClick={() => onAreas(room.id)}>
+          {t.openAreas}
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+export function LightsSheet({ rooms, t, onCall, onClose }: SheetProps & { rooms: Room[] }) {
+  const lit = rooms.filter((room) => room.lights.length > 0);
+  const on = lit.flatMap((room) => room.lights).filter((light) => light.on);
+  return (
+    <Sheet title={t.allLights} subtitle={t.lights(on.length)} t={t} onClose={onClose}>
+      <button
+        disabled={on.length === 0}
+        onClick={() => onCall([{ service: "turn_off", data: {}, ids: on.map((light) => light.id) }])}
+        className="min-h-13 w-full rounded-[20px] bg-white text-base font-semibold text-ink disabled:opacity-50"
+      >
+        {t.allOff}
+      </button>
+      {lit.map((room) => (
+        <section key={room.id} aria-label={roomName(room, t)}>
+          <h2 className="mt-5 mb-2 px-1.5 text-base font-semibold">{roomName(room, t)}</h2>
+          <ul className="flex flex-col gap-2.5">
+            {room.lights.map((light) => (
+              <LightRow key={light.id} light={light} t={t} onCall={onCall} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </Sheet>
+  );
+}
+
