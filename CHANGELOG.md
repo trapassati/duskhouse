@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0
+
+The first complete version: rooms, lights, climate, ventilation, gates, cameras, a house that follows the weather, and a guided first run.
+
 ## 0.0.8
 
 - Fixed: a device that already had a room could not be moved to another one when its entity has no name of its own, as with Tasmota switches.

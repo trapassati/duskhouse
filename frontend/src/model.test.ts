@@ -264,7 +264,7 @@ describe("climate", () => {
   it("finds the filter, its button and the panel of a known unit only", () => {
     const hass = pretendHome();
     const unit = () => climateOf(hass, hass.states["climate.air"]);
-    expect(unit()).toMatchObject({ air: "good", panel: "/ambientika", filter: { reset: "button.air_filter" } });
+    expect(unit()).toMatchObject({ air: "Good", panel: "/ambientika", filter: { reset: "button.air_filter" } });
     hass.states["sensor.air_filter"].state = "medium";
     expect(unit()).toMatchObject({ filter: null });
     hass.states["sensor.air_filter"].state = "bad";

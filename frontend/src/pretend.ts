@@ -22,6 +22,8 @@ export const pretendDashboard = {
   ],
 };
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** A pretend home, for development and tests. No real device is involved. */
 export function pretendHome(language = "en", onChange?: (hass: Hass) => void): Hass {
   const states: Record<string, EntityState> = {};
@@ -103,6 +105,8 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     language,
     user: { is_admin: true },
     panels: { ambientika: {} },
+    formatEntityState: (state, value = state.state) => capital(value),
+    formatEntityAttributeValue: (_state, _attribute, value) => capital(String(value)),
     config: { unit_system: { temperature: "°C" } },
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);

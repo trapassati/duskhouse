@@ -4,12 +4,11 @@
 
 <p align="center">A dashboard for Home Assistant that lights up with your home.</p>
 
-<p align="center"><img src="docs/images/desktop.jpg" alt="A blurred house at dusk with lit windows, under a cloudy sky, with the greeting and the outdoor temperature" width="76%"> <img src="docs/images/phone.jpg" alt="The same house on a phone, in the rain" width="21.9%"></p>
+<p align="center"><img src="docs/images/desktop.jpg" alt="A blurred house at dusk with lit windows, the greeting, the outdoor temperature, a card for each room and two cameras" width="100%"></p>
 
-> [!WARNING]
-> This is an early technical preview. It has the house, the weather, rooms, lights, climate, gates and cameras.
+<p align="center"><img src="docs/images/phone.jpg" alt="The same home on a phone, in the rain" width="38%"> <img src="docs/images/room.jpg" alt="A room opened on a phone, with its light, thermostat and ventilation unit" width="38%"></p>
 
-## What it does today
+## What it does
 
 - The windows of the house light up with the lights of your rooms, in their colour and brightness.
 - Each room has a card: tap it to switch its lights, drag it to dim them, open it for each light and its colour.
