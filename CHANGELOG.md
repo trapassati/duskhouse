@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- On computers and tablets the house stands above the alerts and the quick scenes, which no longer hide its foot and the dog.
+- The state of each light is at the right edge, and the colours are in a column beside it.
+
 ## 0.10.0
 
 Who is home.

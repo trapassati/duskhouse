@@ -150,8 +150,9 @@ function LightRow({ light, t, onCall }: { light: Light; t: Strings; onCall: (cal
           {(level) => (
             <>
               <Icon path={BULB} size={23} />
-              <span className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">{light.name}</span>
-              <span className="text-[15px]">
+              <span className={`min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere] ${swatches.length ? "pr-10" : ""}`}>{light.name}</span>
+              {/* As wide for every light, so that the colours are in a column. */}
+              <span className="min-w-14 text-right text-[15px]">
                 {!light.available ? t.unavailable : !level ? t.off : light.dims ? `${level}%` : t.on}
               </span>
             </>
@@ -162,7 +163,7 @@ function LightRow({ light, t, onCall }: { light: Light; t: Strings; onCall: (cal
             aria-label={t.colorOf(light.name)}
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="relative grid w-[54px] shrink-0 place-items-center rounded-[20px]"
+            className="absolute inset-y-0 right-[72px] grid w-12 place-items-center rounded-[20px]"
           >
             <span className="size-6 rounded-full ring-3 ring-white/35" style={{ background: light.color }} />
           </button>

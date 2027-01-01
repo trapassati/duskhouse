@@ -90,7 +90,8 @@ summary:focus-visible {
   .stage { flex: 1 0 auto; display: flex; flex-direction: column; min-height: max(320px, 44cqh); }
   .hero { flex: 1; gap: 12px; }
   .scene { bottom: -60px; height: auto; }
-  .house { top: 0; bottom: 36px; left: auto; right: calc(4cqw + var(--side, 0px)); transform: none; }
+  /* It stands above the first block, whose buttons would hide its foot and the dog. */
+  .house { top: 0; bottom: 60px; left: auto; right: calc(4cqw + var(--side, 0px)); transform: none; }
   .house svg { height: 100%; }
   .sun { left: 72%; top: -3cqh; width: 20cqw; }
 }
