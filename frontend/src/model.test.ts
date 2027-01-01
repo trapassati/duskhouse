@@ -3,9 +3,10 @@ import { gateService, gatesOf } from "./gates";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { planFor, saveRooms, undoRooms } from "./areas";
-import { roomsFrom } from "./dashboard";
+import { climateOf, stepped, type Thermostat } from "./climate";
+import { likelyLights, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome } from "./pretend";
-import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, type OwnRooms } from "./rooms";
+import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 
 describe("rooms", () => {
   it("leaves out status LEDs, hidden lights and groups of listed lights", () => {
@@ -134,7 +135,21 @@ describe("writing the areas", () => {
       devices: { lamp: "study" },
       entities: { "light.desk": "bedroom", "light.strip_a": "study", "light.strip_b": "living" },
       own: { "light.worktop": "", "light.table": null, "light.yaml": "kitchen" },
+      lights: [],
     });
+  });
+
+  it("moves the device of a nameless entity, or keeps its room here", () => {
+    const hass = pretendHome();
+    hass.devices.unit = { area_id: "kitchen" };
+    for (const id of ["climate.unit", "light.unit"]) {
+      hass.states[id] = { entity_id: id, state: "off", attributes: {} };
+      hass.entities[id] = { entity_id: id, device_id: "unit" };
+    }
+    const nameless = new Set(["climate.unit"]);
+    expect(planFor(hass, null, { "climate.unit": "study", "light.unit": "study" }, nameless).devices).toEqual({ unit: "study" });
+    const apart = planFor(hass, null, { "climate.unit": "study", "light.unit": "kitchen" }, nameless);
+    expect(apart).toMatchObject({ devices: {}, entities: {}, own: { "climate.unit": "study" } });
   });
 
   it("creates the missing room and puts everything back", async () => {
@@ -146,6 +161,82 @@ describe("writing the areas", () => {
     expect(roomsOf(hass, own).map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Kitchen", "Living room", "Porch"]);
     await undoRooms(hass, own!, kept);
     expect(roomsOf(hass, own)).toEqual(before);
+  });
+});
+
+describe("switches that turn on a light", () => {
+  const home = () => {
+    const hass = pretendHome();
+    const add = (id: string, device_id: string, attributes = {}) => {
+      hass.states[id] = { entity_id: id, state: "on", attributes };
+      hass.entities[id] = { entity_id: id, device_id };
+      hass.devices[device_id] ??= {};
+    };
+    add("switch.bathroom", "relay");
+    add("switch.plug", "plug", { device_class: "outlet", friendly_name: "Freezer" });
+    add("switch.garland", "garland", { device_class: "outlet", friendly_name: "Garden lights" });
+    add("switch.receiver_power", "receiver");
+    add("switch.receiver_direct", "receiver");
+    return hass;
+  };
+
+  it("proposes relays and sockets named as lights, never settings or other sockets", () => {
+    const hass = home();
+    expect(likelyLights(hass, Object.keys(hass.states))).toEqual(["switch.bathroom", "switch.garland"]);
+  });
+
+  it("shows a switch only once it is chosen, and sends it its own service", () => {
+    const hass = home();
+    expect(roomsOf(hass)).toEqual(roomsOf(pretendHome()));
+    const plan = planFor(hass, null, { "switch.bathroom": "bathroom", "switch.plug": null });
+    expect(plan).toEqual({ entities: {}, devices: { relay: "bathroom" }, own: {}, lights: ["switch.bathroom"] });
+    hass.devices.relay = { area_id: "bathroom" };
+    const lights = roomsOf(hass, { entities: {}, lights: plan.lights })[0].lights;
+    expect(lights).toMatchObject([{ id: "switch.bathroom", on: true, level: 100, dims: false }]);
+    const calls = withDomain([{ service: "turn_off", data: {}, ids: ["light.a", "switch.bathroom", "light.b"] }]);
+    expect(calls.map(({ domain, ids }) => [domain, ids])).toEqual([
+      ["light", ["light.a", "light.b"]],
+      ["switch", ["switch.bathroom"]],
+    ]);
+  });
+});
+
+describe("climate", () => {
+  const bedroom = (hass = pretendHome()) => roomsOf(hass).find((room) => room.id === "bedroom")!;
+
+  it("tells a thermostat from ventilation and puts its temperature first", () => {
+    const room = bedroom();
+    expect(room.climates.map((climate) => climate.kind)).toEqual(["thermostat", "ventilation"]);
+    expect(room.temperature).toBe(19.6);
+  });
+
+  it("does not take an air conditioner for ventilation while it only moves air", () => {
+    const hass = pretendHome();
+    hass.states["climate.bedroom"] = {
+      entity_id: "climate.bedroom",
+      state: "fan_only",
+      attributes: { supported_features: 9, hvac_modes: ["off", "cool", "fan_only"] },
+    };
+    expect(climateOf(hass, hass.states["climate.bedroom"])).toMatchObject({ kind: "thermostat", target: null });
+  });
+
+  it("finds the filter, its button and the panel of a known unit only", () => {
+    const hass = pretendHome();
+    const unit = () => climateOf(hass, hass.states["climate.air"]);
+    expect(unit()).toMatchObject({ air: "good", panel: "/ambientika", filter: { reset: "button.air_filter" } });
+    hass.states["sensor.air_filter"].state = "medium";
+    expect(unit()).toMatchObject({ filter: null });
+    hass.states["sensor.air_filter"].state = "bad";
+    hass.entities["climate.air"].platform = "other";
+    expect(unit()).toMatchObject({ filter: null, air: null, panel: null });
+  });
+
+  it("steps the target on the half degrees and within the limits", () => {
+    const thermostat = bedroom().climates[0] as Thermostat;
+    expect(stepped(thermostat, 19, 1)).toBe(19.5);
+    expect(stepped(thermostat, 19.3, -1)).toBe(19);
+    expect(stepped(thermostat, 30, 1)).toBe(30);
+    expect(stepped({ ...thermostat, step: 0.1 }, 19.2, 1)).toBe(19.3);
   });
 });
 

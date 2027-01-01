@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveRooms, undoRooms } from "./areas";
-import { readDashboards, roomsFrom, type Dashboard } from "./dashboard";
+import { likelyLights, readDashboards, roomsFrom, type Dashboard } from "./dashboard";
 import type { Strings } from "./i18n";
-import { placeable, roomOf, type OwnRooms } from "./rooms";
+import { isSwitch, placeable, roomOf, type OwnRooms } from "./rooms";
 import { Sheet } from "./Sheet";
 import type { Hass } from "./types";
 
@@ -11,16 +11,20 @@ const HIDDEN = "hidden";
 interface Props {
   hass: Hass;
   own: OwnRooms | null;
+  /** Devices that open something: never a light. */
+  gates: string[];
   t: Strings;
   onKept: (own: OwnRooms) => void;
   onClose: () => void;
 }
 
 /** Puts every device in its room, starting from what a dashboard says. */
-export function RoomSetup({ hass, own, t, onKept, onClose }: Props) {
+export function RoomSetup({ hass, own, gates, t, onKept, onClose }: Props) {
   const devices = useMemo(
     () =>
-      placeable(hass).map(({ entity_id: id, attributes }) => ({ id, name: String(attributes.friendly_name ?? id) })),
+      placeable(hass)
+        .filter(({ entity_id }) => !gates.includes(entity_id))
+        .map(({ entity_id: id, attributes }) => ({ id, name: String(attributes.friendly_name ?? id) })),
     // Read once: the list must not move under the finger.
     [],
   );
@@ -35,14 +39,17 @@ export function RoomSetup({ hass, own, t, onKept, onClose }: Props) {
   const nameOf = (room: string) => hass.areas[room]?.name ?? newRooms[room]?.name ?? "";
   const nowIn = (room: string | null) => (room === null ? t.notShown : nameOf(room) || t.noRoom);
   const titleOf = (dashboard: Dashboard) => dashboard.title ?? t.mainDashboard;
-  const readFrom = (dashboard: Dashboard): number => {
-    const found = roomsFrom(dashboard.config, devices.map(({ id }) => id), hass.areas);
+  const readFrom = (dashboard: Dashboard, onlySwitches = false): number => {
+    const ids = devices.map(({ id }) => id);
+    const switches = likelyLights(hass, ids);
+    const readable = onlySwitches ? switches : [...ids.filter((id) => !isSwitch(id)), ...switches];
+    const found = roomsFrom(dashboard.config, readable, hass.areas);
     const count = Object.keys(found.entities).length;
     setNewRooms((before) => ({ ...before, ...found.rooms }));
     // What was hidden on purpose stays hidden.
     setDraft((before) => ({
       ...before,
-      ...Object.fromEntries(Object.entries(found.entities).filter(([id]) => before[id] !== null)),
+      ...Object.fromEntries(Object.entries(found.entities).filter(([id]) => isSwitch(id) || before[id] !== null)),
     }));
     setMessage(count ? t.foundIn(count, titleOf(dashboard)) : t.foundNone(titleOf(dashboard)));
     return count;
@@ -53,10 +60,12 @@ export function RoomSetup({ hass, own, t, onKept, onClose }: Props) {
     readDashboards(hass).then((read) => {
       if (gone) return;
       setDashboards(read);
-      if (own) return;
-      if (!read.length) setMessage(t.noDashboard);
+      // Who set the rooms before switches could be lights has not been asked about those.
+      if (own?.lights) return;
+      if (own) read.some((dashboard) => readFrom(dashboard, true));
+      else if (!read.length) setMessage(t.noDashboard);
       // The first dashboard that knows the rooms makes the proposal.
-      else if (!read.some(readFrom)) setMessage(t.noDashboard);
+      else if (!read.some((dashboard) => readFrom(dashboard))) setMessage(t.noDashboard);
     });
     return () => {
       gone = true;
@@ -105,14 +114,22 @@ export function RoomSetup({ hass, own, t, onKept, onClose }: Props) {
           ))}
         </div>
       )}
-      {groups.map((group) => (
-        <section key={group.key ?? HIDDEN} aria-label={group.name}>
-          <h2 className="mt-5 mb-2 px-1.5 text-base font-semibold">{group.name}</h2>
+      {groups.map((group) => {
+        // Those not shown are many where there are switches: they stay folded.
+        const folded = group.key === null;
+        const Group = folded ? "details" : "section";
+        const Title = folded ? "summary" : "h2";
+        return (
+        <Group key={group.key ?? HIDDEN} aria-label={group.name}>
+          <Title className="mt-5 mb-2 min-h-6 px-1.5 text-base font-semibold">
+            {folded ? t.notShownCount(group.devices.length) : group.name}
+          </Title>
           <ul className="flex flex-col gap-2">
             {group.devices.map(({ id, name, room }) => (
               <li key={id} className="flex min-h-14 items-center gap-3 rounded-[20px] bg-white/12 py-1.5 pr-1.5 pl-4">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span className="block text-base font-medium">{name}</span>
+                  {isSwitch(id) && room !== null && <span className="block text-sm">{t.switchAsLight}</span>}
                   {room !== roomOf(hass, own, id) && (
                     <span className="block text-sm">{t.roomWas(nowIn(roomOf(hass, own, id)))}</span>
                   )}
@@ -140,8 +157,9 @@ export function RoomSetup({ hass, own, t, onKept, onClose }: Props) {
               </li>
             ))}
           </ul>
-        </section>
-      ))}
+        </Group>
+        );
+      })}
       <div className="sticky bottom-0 mt-5 flex flex-col gap-2">
         <button
           disabled={busy || !dashboards || changed === 0}

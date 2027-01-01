@@ -1,4 +1,5 @@
 import { createElement, memo, useState } from "react";
+import { ClimateRows, Fan, PanelLinks, WARNING } from "./ClimateRows";
 import { Dimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
@@ -18,6 +19,8 @@ const GUESSES: [RegExp, string][] = [
   [/entr|hall|ingresso|corridoio/i, "M6 21V4h12v17M3 21h18M14.5 12.5v.01"],
   [/stair|scal[ae]/i, "M3 20h5v-5h5v-5h5V5h3"],
   [/garden|yard|porch|patio|terrace|balcon|giardino|cortile|portico|terrazz/i, "M12 21v-7M12 14a5 5 0 0 1-5-5 5 5 0 0 1 10 0 5 5 0 0 1-5 5zM5 21h14"],
+  [/wardrobe|closet|armadi|guardaroba|cabina/i, "M5 3h14v16H5zM12 3v16M9.5 10v2M14.5 10v2M7 19v2M17 19v2"],
+  [/laundry|utility|lavander/i, "M5 3h14v18H5zM12 9a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9zM8 6h.01M11 6h.01"],
 ];
 
 function RoomIcon({ room }: { room: Room }) {
@@ -46,12 +49,28 @@ interface ListProps {
 export const Rooms = memo(function Rooms({ rooms, t, language, onCall, onOpen }: ListProps) {
   return (
     <section aria-label={t.rooms}>
-      <h2 className="mb-3 text-[19px] font-semibold">{t.rooms}</h2>
+      <div className="mb-3 flex min-h-7 flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[19px] font-semibold">{t.rooms}</h2>
+        {rooms
+          .filter(({ climates }) => climates.some((climate) => climate.kind === "ventilation" && climate.filter))
+          .map((room) => (
+            <button
+              key={room.id}
+              onClick={() => onOpen(room.id)}
+              className="flex min-h-11 items-center gap-2 rounded-full bg-[#ffe0b8] pr-3 pl-3.5 text-[15px] font-semibold text-[#2b1a05] text-shadow-none"
+            >
+              <Icon path={WARNING} size={20} />
+              {t.filterIn(roomName(room, t))}
+              <Icon path="M9 6l6 6-6 6" size={16} />
+            </button>
+          ))}
+      </div>
       {rooms.length === 0 && <p>{t.noRooms}</p>}
       <div className="grid grid-cols-2 gap-2.5 @min-[600px]:grid-cols-3 @min-[600px]:gap-3.5 @min-[1200px]:grid-cols-4">
         {rooms.map((room) => {
           const name = roomName(room, t);
           const dims = room.lights.some((light) => light.dims);
+          const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
           const face = (level: number) => (
             <>
               <span className="flex items-center gap-2.5">
@@ -68,7 +87,10 @@ export const Rooms = memo(function Rooms({ rooms, t, language, onCall, onOpen }:
               </span>
               <span className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-[17px] font-medium">{name}</span>
-                <span className="text-[15px]">{level > 0 && dims ? `${level}%` : ""}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
+                  {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
+                  {level > 0 && dims ? `${level}%` : ""}
+                </span>
               </span>
             </>
           );
@@ -86,10 +108,11 @@ export const Rooms = memo(function Rooms({ rooms, t, language, onCall, onOpen }:
               ) : (
                 <div className={inside}>{face(0)}</div>
               )}
+              {/* Without lights to switch, the whole card opens the room. */}
               <button
                 aria-label={t.open(name)}
                 onClick={() => onOpen(room.id)}
-                className="absolute top-1.5 right-0.5 grid h-14 w-12 place-items-center rounded-[22px]"
+                className={`absolute top-1.5 right-0.5 grid h-14 w-12 place-items-center rounded-[22px] ${room.lights.length ? "" : "before:absolute before:-top-1.5 before:-right-0.5 before:h-[118px] before:w-[100cqw]"}`}
               >
                 <Icon path="M9 5l7 7-7 7" size={20} />
               </button>
@@ -160,26 +183,45 @@ interface SheetProps {
   onClose: () => void;
   /** Opens the setup of the rooms; absent for people who cannot change it. */
   onSetup?: () => void;
+  onVisit: (path: string) => void;
 }
 
-export function RoomSheet({ room, language, t, onCall, onClose, onSetup }: SheetProps & { room: Room; language: string }) {
+export function RoomSheet({ room, language, t, onCall, onClose, onSetup, onVisit }: SheetProps & { room: Room; language: string }) {
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
   return (
     <Sheet
       title={name}
-      subtitle={[degrees(room, language), room.lights.length ? t.lights(on) : ""].filter(Boolean).join(", ")}
+      subtitle={degrees(room, language) && room.lights.length ? `${degrees(room, language)}. ${t.lights(on)}` : degrees(room, language) || (room.lights.length ? t.lights(on) : undefined)}
       t={t}
       onClose={onClose}
     >
-      <ul className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-2.5 empty:hidden">
         {room.lights.map((light) => (
           <LightRow key={light.id} light={light} t={t} onCall={onCall} />
         ))}
       </ul>
+      {room.climates.length > 0 && (
+        <div className="mt-5 flex flex-col gap-5">
+          <ClimateRows
+            climates={room.climates}
+            nameOf={(climate) =>
+              room.climates.filter(({ kind }) => kind === climate.kind).length > 1
+                ? climate.name
+                : climate.kind === "thermostat"
+                  ? t.thermostat
+                  : t.ventilation
+            }
+            t={t}
+            language={language}
+            onCall={onCall}
+          />
+          <PanelLinks climates={room.climates} t={t} onVisit={onVisit} />
+        </div>
+      )}
       {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
-      {room.lights.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
-      {onSetup && (!room.id || room.lights.length === 0) && (
+      {room.lights.length === 0 && room.climates.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
+      {onSetup && (!room.id || room.lights.length + room.climates.length === 0) && (
         <button className={secondary} onClick={onSetup}>
           {t.roomSetup}
         </button>
@@ -188,7 +230,7 @@ export function RoomSheet({ room, language, t, onCall, onClose, onSetup }: Sheet
   );
 }
 
-export function LightsSheet({ rooms, t, onCall, onClose }: SheetProps & { rooms: Room[] }) {
+export function LightsSheet({ rooms, t, onCall, onClose }: Omit<SheetProps, "onVisit"> & { rooms: Room[] }) {
   const lit = rooms.filter((room) => room.lights.length > 0);
   const on = lit.flatMap((room) => room.lights).filter((light) => light.on);
   return (

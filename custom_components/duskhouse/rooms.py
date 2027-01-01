@@ -17,15 +17,19 @@ STORAGE_VERSION = 1
 # The areas say where devices are. This keeps only what they cannot say.
 # "entities": the area of a device without a registry entry, "" for no room
 # although its device has an area, None for a device that is not shown.
+# "lights": the switches that turn on a light, which only people can tell.
 # "undo": the areas from before the last change, by entity and by device.
 AREAS = {str: probatio.Any(str, None)}
+LIGHTS = [str]
 ROOMS_SCHEMA = probatio.Schema(
     {
         probatio.Required("entities"): AREAS,
+        probatio.Optional("lights"): LIGHTS,
         probatio.Optional("undo"): {
             probatio.Required("entities"): AREAS,
             probatio.Required("devices"): AREAS,
             probatio.Required("own"): AREAS,
+            probatio.Optional("lights"): LIGHTS,
         },
     }
 )

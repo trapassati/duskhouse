@@ -1,3 +1,4 @@
+import { climateOf, setsTemperature, type Climate } from "./climate";
 import { WARM, type Glow } from "./model";
 import type { EntityState, Hass } from "./types";
 
@@ -22,17 +23,21 @@ export interface Room {
   icon: string | null;
   temperature: number | null;
   lights: Light[];
+  climates: Climate[];
 }
 
 /** What Duskhouse keeps about rooms: only what the areas of Home Assistant cannot say. */
 export interface OwnRooms {
   /** An area, for a device without a registry entry; "" for no room; null to hide it. */
   entities: Record<string, string | null>;
+  /** The switches that turn on a light, such as those on the wall. Missing until someone was asked. */
+  lights?: string[];
   /** The areas from before the last change. */
   undo?: {
     entities: Record<string, string | null>;
     devices: Record<string, string | null>;
     own: Record<string, string | null>;
+    lights?: string[];
   };
 }
 
@@ -59,26 +64,38 @@ function lightOf(state: EntityState): Light {
   };
 }
 
-/** The devices that belong in a room. Those set up in YAML have no entry. */
+const KINDS = ["light.", "climate.", "switch."];
+export const isSwitch = (id: string): boolean => id.startsWith("switch.");
+
+/** The devices that can have a room. Those set up in YAML have no entry. */
 export const placeable = (hass: Hass): EntityState[] =>
   Object.keys(hass.states)
-    .filter((id) => id.startsWith("light.") || id.startsWith("climate."))
+    .filter((id) => KINDS.some((kind) => id.startsWith(kind)))
     // Status LEDs and the like carry a category: they do not light a room.
     .filter((id) => !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
     .map((id) => hass.states[id]);
 
-/** The room of a device: what was set here, or else its area. */
-export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string): string | null {
-  const set = own?.entities[id];
-  if (set === null) return null;
-  if (set !== undefined && (set === "" || hass.areas[set])) return set;
+/** The area of a device in Home Assistant, or "". */
+export function areaOf(hass: Hass, id: string): string {
   const entry = hass.entities[id];
   const area = entry?.area_id || (entry?.device_id && hass.devices[entry.device_id]?.area_id) || "";
   return hass.areas[area] ? area : "";
 }
 
 /**
- * The areas that have lights or a temperature, in alphabetical order, so a
+ * The room of a device: what was set here, or else its area. Null is for those
+ * not shown, as are the switches that nobody said turn on a light.
+ */
+export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string): string | null {
+  if (isSwitch(id) && !own?.lights?.includes(id)) return null;
+  const set = own?.entities[id];
+  if (set === null) return null;
+  if (set !== undefined && (set === "" || hass.areas[set])) return set;
+  return areaOf(hass, id);
+}
+
+/**
+ * The areas that have lights, climate devices or a temperature, in alphabetical order, so a
  * window of the house always belongs to the same room. The lights without an
  * area come last, in a room with an empty id, so that none goes missing.
  */
@@ -86,7 +103,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
   const lights = new Map<string, EntityState[]>();
   const climates = new Map<string, EntityState[]>();
   for (const state of placeable(hass)) {
-    const kind = state.entity_id.startsWith("light.") ? lights : climates;
+    const kind = state.entity_id.startsWith("climate.") ? climates : lights;
     const key = roomOf(hass, own, state.entity_id);
     if (key !== null) kind.set(key, [...(kind.get(key) ?? []), state]);
   }
@@ -101,8 +118,8 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
     const sensor = area?.temperature_entity_id ? hass.states[area.temperature_entity_id] : undefined;
     const measured = Number.parseFloat(sensor?.state ?? "");
     // A thermostat knows the room better than a fan that also measures the air.
-    const aims = (state: EntityState) => (number(state.attributes.temperature) === null ? 1 : 0);
-    const climate = [...((id && climates.get(id)) || [])].sort((a, b) => aims(a) - aims(b));
+    const aims = (state: EntityState) => (setsTemperature(state) ? 0 : 1);
+    const climate = [...(climates.get(id) ?? [])].sort((a, b) => aims(a) - aims(b));
     return {
       id,
       name: area?.name ?? "",
@@ -114,6 +131,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
         .filter((state) => !isGroup(state))
         .map(lightOf)
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      climates: climate.map((state) => climateOf(hass, state)),
     };
   };
   return [
@@ -121,7 +139,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
       .map(room)
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     room(""),
-  ].filter(({ id, lights, temperature }) => lights.length > 0 || (id !== "" && temperature !== null));
+  ].filter(({ id, lights, climates, temperature }) => lights.length > 0 || climates.length > 0 || (id !== "" && temperature !== null));
 }
 
 /** The brightness of some lights together: dimmable ones decide, if any is on. */
@@ -145,10 +163,22 @@ export const glowsOf = (rooms: Room[]): Glow[] =>
     .map(({ lights }) => ({ level: levelOf(lights) / 100, color: colorOf(lights) }));
 
 export interface Call {
-  service: "turn_on" | "turn_off";
+  /** That of each device, unless it says otherwise. */
+  domain?: string;
+  service: string;
   data: Record<string, unknown>;
   ids: string[];
 }
+
+/** The same calls with a domain: some lights of a room can be switches. */
+export const withDomain = (calls: Call[]): (Call & { domain: string })[] =>
+  calls.flatMap((call) =>
+    [...new Set(call.ids.map((id) => call.domain ?? id.split(".")[0]))].map((domain) => ({
+      ...call,
+      domain,
+      ids: call.domain ? call.ids : call.ids.filter((id) => id.startsWith(`${domain}.`)),
+    })),
+  );
 
 /**
  * What to ask for when some lights go to a level. If a few are already on,

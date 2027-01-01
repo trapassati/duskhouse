@@ -11,6 +11,8 @@ export interface EntityEntry {
   area_id?: string | null;
   hidden?: boolean;
   entity_category?: string | null;
+  platform?: string;
+  translation_key?: string;
 }
 
 export interface Hass {
@@ -22,6 +24,10 @@ export interface Hass {
     { area_id: string; name: string; icon?: string | null; temperature_entity_id?: string | null }
   >;
   language: string;
+  panels?: Record<string, unknown>;
+  /** Names of states and attributes in the language of the person. */
+  formatEntityState?(state: EntityState, value?: string): string;
+  formatEntityAttributeValue?(state: EntityState, attribute: string, value?: unknown): string;
   user?: { is_admin: boolean };
   dockedSidebar?: "docked" | "always_hidden" | "auto";
   config: { unit_system: { temperature: string } };

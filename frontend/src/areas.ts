@@ -1,4 +1,4 @@
-import { roomOf, type OwnRooms } from "./rooms";
+import { areaOf, isSwitch, roomOf, type OwnRooms } from "./rooms";
 import type { Hass } from "./types";
 
 /** Null when nothing was set, or when Home Assistant still runs the version before. */
@@ -14,37 +14,52 @@ export interface Plan {
   entities: Areas;
   devices: Areas;
   own: Areas;
+  lights: string[];
 }
 
 /**
  * The fewest changes that put every device in the wanted room. A device with no
  * area takes one as a whole, so that its sensors follow; if it already has one,
- * or its lights are in different rooms, only the single entity changes.
+ * or its lights are in different rooms, only the single entity changes. Home
+ * Assistant refuses that for the nameless, the main entities of a device: they
+ * move with their device, or are kept here if the device is in two rooms.
  */
-export function planFor(hass: Hass, own: OwnRooms | null, wanted: Areas): Plan {
-  const plan: Plan = { entities: {}, devices: {}, own: { ...own?.entities } };
+export function planFor(hass: Hass, own: OwnRooms | null, wanted: Areas, nameless = new Set<string>()): Plan {
+  const lights = new Set(own?.lights);
+  const plan: Plan = { entities: {}, devices: {}, own: { ...own?.entities }, lights: [] };
   const siblings = new Map<string, Set<string | null>>();
   for (const [id, room] of Object.entries(wanted)) {
     const device = hass.entities[id]?.device_id;
-    if (device) siblings.set(device, (siblings.get(device) ?? new Set()).add(room));
+    if (device && room !== null) siblings.set(device, (siblings.get(device) ?? new Set()).add(room));
   }
   for (const [id, room] of Object.entries(wanted)) {
     if (room === roomOf(hass, own, id)) continue;
     delete plan.own[id];
+    if (isSwitch(id)) {
+      if (room === null) {
+        lights.delete(id);
+        continue;
+      }
+      lights.add(id);
+    }
     const entry = hass.entities[id];
     if (room === null || !entry) {
       plan.own[id] = room;
       continue;
     }
-    if (room === roomOf(hass, null, id)) continue;
+    if (room === areaOf(hass, id)) continue;
     const device = entry.device_id ? hass.devices[entry.device_id] : undefined;
     if (room === "") {
       if (entry.area_id) plan.entities[id] = null;
       if (device?.area_id) plan.own[id] = "";
-    } else if (device && !device.area_id && !entry.area_id && siblings.get(entry.device_id!)?.size === 1) {
-      plan.devices[entry.device_id!] = room;
-    } else plan.entities[id] = room;
+      continue;
+    }
+    const together = device && !entry.area_id && siblings.get(entry.device_id!)?.size === 1;
+    if (together && (!device.area_id || nameless.has(id))) plan.devices[entry.device_id!] = room;
+    else if (nameless.has(id)) plan.own[id] = room;
+    else plan.entities[id] = room;
   }
+  plan.lights = [...lights];
   return plan;
 }
 
@@ -75,19 +90,26 @@ export async function saveRooms(
     });
     created[room] = area_id;
   }
+  const entries = await hass.callWS<
+    { entity_id: string; has_entity_name?: boolean; name?: string | null; original_name?: string | null }[]
+  >({ type: "config/entity_registry/list" });
+  const nameless = entries.filter((entry) => entry.has_entity_name && !entry.name && !entry.original_name);
   const plan = planFor(
     hass,
     own,
     Object.fromEntries(Object.entries(wanted).map(([id, room]) => [id, (room && created[room]) ?? room])),
+    new Set(nameless.map(({ entity_id }) => entity_id)),
   );
   const before = (ids: string[], of: Record<string, { area_id?: string | null }>): Areas =>
     Object.fromEntries(ids.map((id) => [id, of[id]?.area_id ?? null]));
   const next: OwnRooms = {
     entities: plan.own,
+    lights: plan.lights,
     undo: {
       entities: before(Object.keys(plan.entities), hass.entities),
       devices: before(Object.keys(plan.devices), hass.devices),
       own: { ...own?.entities },
+      lights: own?.lights ?? [],
     },
   };
   await keep(hass, next);
@@ -99,7 +121,7 @@ export async function saveRooms(
 export async function undoRooms(hass: Hass, own: OwnRooms, onKept: (own: OwnRooms) => void): Promise<void> {
   if (!own.undo) return;
   await write(hass, own.undo);
-  const next = { entities: own.undo.own };
+  const next = { entities: own.undo.own, lights: own.undo.lights ?? [] };
   await keep(hass, next);
   onKept(next);
 }

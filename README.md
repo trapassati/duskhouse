@@ -7,12 +7,13 @@
 <p align="center"><img src="docs/images/desktop.jpg" alt="A blurred house at dusk with lit windows, under a cloudy sky, with the greeting and the outdoor temperature" width="76%"> <img src="docs/images/phone.jpg" alt="The same house on a phone, in the rain" width="21.9%"></p>
 
 > [!WARNING]
-> This is an early technical preview. It has the house, the weather, rooms, lights, gates and cameras. Climate controls come next.
+> This is an early technical preview. It has the house, the weather, rooms, lights, climate, gates and cameras. A guided first run comes next.
 
 ## What it does today
 
 - The windows of the house light up with the lights of your rooms, in their colour and brightness.
 - Each room has a card: tap it to switch its lights, drag it to dim them, open it for each light and its colour.
+- Thermostats and ventilation units are in their rooms, and together in one panel.
 - Gates open from a panel with a drawing that moves. Cameras play live.
 - Rain, snow, storms, fog, wind, sun and clouds follow your weather service. The chimney smokes when it is cold.
 - One button makes Duskhouse the page that Home Assistant opens, on the computer and in the Companion app.
@@ -32,7 +33,7 @@ Duskhouse appears in the sidebar. Select **More** in the bar at the bottom to us
 
 Under **Settings > Devices & services > Duskhouse**, select **Configure** to choose the gates, the weather service and an outdoor temperature sensor. A gate can be a cover, a lock, a button, a switch or a script; without one, no gate is shown. Without a choice, Duskhouse uses the first weather service it finds.
 
-A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. Lights without an area share one card and one window. A light hidden in Home Assistant is hidden here too. The temperature of a room is the sensor chosen in its area, or that of its thermostat.
+A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. A wall switch that turns on a light appears once you give it a room there. Lights without an area share one card and one window. A light hidden in Home Assistant is hidden here too. The temperature of a room is the sensor chosen in its area, or that of its thermostat.
 
 ## Italiano
 

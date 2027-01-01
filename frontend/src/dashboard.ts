@@ -1,3 +1,4 @@
+import { isSwitch } from "./rooms";
 import type { Hass } from "./types";
 
 /**
@@ -73,6 +74,26 @@ function placesIn(config: Json): Map<string, string[][]> {
   };
   for (const view of list(config.views)) if (isObject(view)) visit(view, []);
   return places;
+}
+
+const LIT = /\b(luc[ei]|lucin[ae]|lamp\p{L}*|farett\p{L}*|led|lights?|lamps?|spots?)\b/iu;
+
+/**
+ * The switches that most likely turn on a light: those named as one, and those
+ * that are all a device does, like the relay behind a wall switch. Sockets can
+ * feed anything, and the switches of a device with many are its settings.
+ */
+export function likelyLights(hass: Hass, ids: string[]): string[] {
+  const perDevice = new Map<string, number>();
+  for (const { entity_id: id, device_id: device } of Object.values(hass.entities))
+    if (device && isSwitch(id)) perDevice.set(device, (perDevice.get(device) ?? 0) + 1);
+  return ids.filter((id) => {
+    if (!isSwitch(id)) return false;
+    const device = hass.entities[id]?.device_id;
+    if (device && perDevice.get(device) !== 1) return false;
+    const { friendly_name, device_class } = hass.states[id].attributes;
+    return LIT.test(String(friendly_name ?? "")) || device_class !== "outlet";
+  });
 }
 
 export interface Found {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.5
+
+Climate, ventilation and wall switches.
+
+- Wall switches that turn on a light can be shown as lights, so rooms that only have a switch appear too. Open **More > Rooms and devices**: the likely ones on your dashboard are proposed. Sockets and the settings of other devices are left out, and can be added by hand.
+- Thermostats in their room: target temperature, mode and what they are doing.
+- Ventilation units in their room, with mode, speed, humidity and a fan that turns on the card. Units of the Ambientika integration also show the air quality and a filter that needs cleaning.
+- A **Climate** panel with all of them.
+- Saving rooms no longer stops at devices whose main entity cannot have an area of its own.
+
 ## 0.0.4
 
 Rooms from your dashboard.

@@ -39,8 +39,40 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   add("light.bedside", "off", { friendly_name: "Bedside", supported_color_modes: color }, { area_id: "bedroom" });
   add("light.desk", "off", { friendly_name: "Desk", supported_color_modes: ["onoff"] }, { area_id: "study" });
   add("light.porch", "on", { friendly_name: "Porch", supported_color_modes: ["brightness"], brightness: 120 });
-  add("climate.bedroom", "heat", { current_temperature: 19.6 }, { area_id: "bedroom" });
-  add("climate.bathroom", "heat", { current_temperature: 22.3 }, { area_id: "bathroom" });
+  const thermostat = (current_temperature: number, temperature: number, hvac_action: string) => ({
+    friendly_name: "Radiator",
+    supported_features: 1,
+    hvac_modes: ["off", "heat", "auto"],
+    min_temp: 7,
+    max_temp: 30,
+    target_temp_step: 0.5,
+    current_temperature,
+    temperature,
+    hvac_action,
+  });
+  add("climate.bedroom", "heat", thermostat(19.6, 19, "idle"), { area_id: "bedroom" });
+  add("climate.bathroom", "heat", thermostat(22.3, 23, "heating"), { area_id: "bathroom" });
+  add(
+    "climate.air",
+    "fan_only",
+    {
+      friendly_name: "Air",
+      supported_features: 412,
+      hvac_modes: ["off", "fan_only"],
+      preset_modes: ["Smart", "Auto", "ManualHeatRecovery", "Night", "AwayHome", "Expulsion", "Intake", "Off"],
+      preset_mode: "Smart",
+      fan_modes: ["low", "medium", "high"],
+      fan_mode: "medium",
+      current_temperature: 20.4,
+      current_humidity: 48,
+    },
+    { area_id: "bedroom", device_id: "air", platform: "ambientika" },
+  );
+  const part = (id: string, translation_key: string, state: string) =>
+    add(id, state, {}, { device_id: "air", platform: "ambientika", translation_key });
+  part("sensor.air_quality", "air_quality", "good");
+  part("sensor.air_filter", "filter_status", "bad");
+  part("button.air_filter", "filter_reset", "unknown");
   add("lock.intercom", "locked", { supported_features: 0 }, { area_id: "living" });
   add("cover.gate", "closed", { supported_features: 11 });
   const view = (sky: string, ground: string) =>
@@ -55,7 +87,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   const hass: Hass = {
     states,
     entities,
-    devices: { worktop: { area_id: "kitchen" } },
+    devices: { worktop: { area_id: "kitchen" }, air: {} },
     areas: Object.fromEntries(
       [
         ["living", "Living room"],
@@ -70,11 +102,13 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     ),
     language,
     user: { is_admin: true },
+    panels: { ambientika: {} },
     config: { unit_system: { temperature: "°C" } },
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);
       if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
       if (message.type === "duskhouse/rooms/save") return (stored.rooms = message.config) as T;
+      if (message.type === "config/entity_registry/list") return Object.values(hass.entities) as never;
       if (message.type === "config/area_registry/create") {
         const area_id = String(message.name).toLowerCase();
         hass.areas = { ...hass.areas, [area_id]: { area_id, name: String(message.name) } };
@@ -105,6 +139,14 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
         };
         to(service === "open_cover" ? "opening" : "closing");
         setTimeout(() => to(service === "open_cover" ? "open" : "closed"), 1600);
+      }
+      if (domain === "climate" || domain === "button") {
+        const id = domain === "button" ? "sensor.air_filter" : target!.entity_id[0];
+        const { hvac_mode, ...attributes } = data;
+        const before = hass.states[id];
+        const state = domain === "button" ? "good" : String(hvac_mode ?? before.state);
+        hass.states = { ...hass.states, [id]: { ...before, state, attributes: { ...before.attributes, ...attributes } } };
+        onChange?.(hass);
       }
       if (domain !== "light") return;
       const next = { ...hass.states };

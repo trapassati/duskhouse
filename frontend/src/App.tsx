@@ -3,6 +3,7 @@ import { readOwnRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
 import { camerasOf } from "./cameras";
+import { ClimateSheet, THERMOMETER } from "./ClimateRows";
 import { GateSheet } from "./GateSheet";
 import { gateService, gatesOf, type Gate, type GateKind } from "./gates";
 import { House } from "./House";
@@ -10,8 +11,8 @@ import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
 import { momentOf, outdoors, type Condition } from "./model";
 import { RoomSetup } from "./RoomSetup";
-import { glowsOf, lightsOn, roomsOf, type Call, type OwnRooms } from "./rooms";
-import { BULB, LightsSheet, Rooms, RoomSheet } from "./RoomCards";
+import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
+import { BULB, LightsSheet, roomName, Rooms, RoomSheet } from "./RoomCards";
 import { Settings } from "./Settings";
 import type { Hass, PanelConfig } from "./types";
 import { Sun, Tone, Weather } from "./Weather";
@@ -42,7 +43,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "setup" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "setup" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -107,8 +108,8 @@ export function App({ hass, narrow, config }: Props) {
     requestAnimationFrame(() => (opener.current as HTMLElement | null)?.focus({ preventScroll: true }));
   };
   const call = useCallback((calls: Call[]) => {
-    for (const { service, data, ids } of calls)
-      latest.current.callService("light", service, data, { entity_id: ids }).catch(() => undefined);
+    for (const { domain, service, data, ids } of withDomain(calls))
+      latest.current.callService(domain, service, data, { entity_id: ids }).catch(() => undefined);
   }, []);
   const getHass = useCallback(() => latest.current, []);
   const openGate = async (gate: Gate) => {
@@ -136,16 +137,19 @@ export function App({ hass, narrow, config }: Props) {
         ]
       : []),
     ...(hasLights ? [{ id: "lights", icon: BULB, label: t.allLights }] : []),
+    ...(rooms.some(({ climates }) => climates.length > 0)
+      ? [{ id: "climate", icon: THERMOMETER, label: t.climate }]
+      : []),
     { id: "settings", icon: TUNE, label: t.more },
   ];
   const pick = (id: string) => {
     if (open?.panel === id) close();
     else if (id === "gates") show({ panel: id, kind: gates[0].kind });
-    else show({ panel: id as "settings" | "lights" | "cameras" });
+    else show({ panel: id as "settings" | "lights" | "cameras" | "climate" });
   };
   const room = open?.panel === "room" ? rooms.find(({ id }) => id === open.id) : undefined;
   const watched = open?.panel === "cameras" ? cameras : open?.panel === "camera" ? cameras.filter(({ id }) => id === open.id) : [];
-  const sheet = { t, onCall: call, onClose: close, onSetup: openSetup };
+  const sheet = { t, onCall: call, onClose: close, onSetup: openSetup, onVisit: visit };
 
   return (
     <div
@@ -231,8 +235,19 @@ export function App({ hass, narrow, config }: Props) {
           onRooms={openSetup}
         />
       )}
-      {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} t={t} onKept={setOwn} onClose={close} />}
+      {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} gates={gates.map(({ id }) => id)} t={t} onKept={setOwn} onClose={close} />}
       {open?.panel === "lights" && <LightsSheet rooms={rooms} {...sheet} />}
+      {open?.panel === "climate" && (
+        <ClimateSheet
+          rooms={rooms}
+          nameOf={(room) => roomName(room, t)}
+          t={t}
+          language={hass.language}
+          onCall={call}
+          onVisit={visit}
+          onClose={close}
+        />
+      )}
       {open?.panel === "gates" && gates.length > 0 && (
         <GateSheet
           gates={gates}
