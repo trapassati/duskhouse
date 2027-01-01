@@ -235,6 +235,12 @@ export function levelOf(lights: Light[]): number {
 export const colorOf = (lights: Light[]): string =>
   (lights.find((light) => light.on && light.color !== WARM) ?? lights.find((light) => light.on))?.color ?? WARM;
 
+/** The lights that the card of a room stands for: the one chosen, while it is there, or all of them. */
+export function cardLights({ id, lights }: Room, chosen: Record<string, string> = {}): Light[] {
+  const light = lights.find((light) => light.id === chosen[id]);
+  return light ? [light] : lights;
+}
+
 export const lightsOn = (rooms: Room[]): number =>
   rooms.reduce((sum, room) => sum + room.lights.filter((light) => light.on).length, 0);
 

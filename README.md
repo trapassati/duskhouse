@@ -12,7 +12,7 @@
 
 - The windows of the house light up with the lights of your rooms, in their colour and brightness.
 - A dog lives in the kennel under the trees and takes a walk now and then, unless it rains.
-- Each room has a card: tap it to switch its lights, drag it to dim them, open it for each light and its colour.
+- Each room has a card: tap its icon to switch the lights, drag to dim them, tap the rest to open the room with each light and its colour. You choose which light the card shows.
 - Thermostats and ventilation units are in their rooms, and together in one panel.
 - Shutters, blinds and fans are in their rooms. The alarm is one tap away, with its code.
 - Each room has charts of its temperature, humidity and CO₂, and tells which windows and doors are open.

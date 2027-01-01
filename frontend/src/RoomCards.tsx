@@ -1,14 +1,14 @@
-import { createElement, memo, useState } from "react";
+import { createElement, memo, useRef, useState } from "react";
 import { isDanger, type Alert } from "./alerts";
 import { AlertPill, look } from "./AlertsSheet";
 import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
 import { FanRow, ShadeRow } from "./DeviceRows";
-import { Dimmer } from "./Dimmer";
+import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { NOTE, PlayerCard } from "./PlayerViews";
-import { colorCall, colorOf, controlsOf, swatchesFor, type Call, type Light, type Opening, type Room } from "./rooms";
+import { cardLights, colorCall, colorOf, controlsOf, swatchesFor, type Call, type Light, type Opening, type Room } from "./rooms";
 import { Sheet } from "./Sheet";
 import type { Hass } from "./types";
 
@@ -49,6 +49,8 @@ interface ListProps {
   rooms: Room[];
   /** True when the home has no room at all, rather than only hidden ones. */
   empty: boolean;
+  /** The light that a card shows, by room. */
+  chosen?: Record<string, string>;
   alerts: Alert[];
   onAlerts: () => void;
   t: Strings;
@@ -57,8 +59,8 @@ interface ListProps {
   onOpen: (id: string) => void;
 }
 
-/** One card for each room: a tap switches its lights, a drag dims them. */
-export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, language, onCall, onOpen }: ListProps) {
+/** One card for each room. */
+export const Rooms = memo(function Rooms({ rooms, empty, chosen, alerts, onAlerts, t, language, onCall, onOpen }: ListProps) {
   return (
     <section aria-label={t.rooms}>
       <div className="mb-3 flex min-h-7 flex-wrap items-center justify-between gap-2">
@@ -67,73 +69,99 @@ export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, la
       </div>
       {empty && <p>{t.noRooms}</p>}
       <div className="grid grid-cols-2 gap-2.5 @min-[600px]:grid-cols-3 @min-[600px]:gap-3.5 @min-[1200px]:grid-cols-4">
-        {rooms.map((room) => {
-          const name = roomName(room, t);
-          const dims = room.lights.some((light) => light.dims);
-          const alert = alerts.find((alert) => alert.room === room.id && room.id !== "");
-          const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
-          const blows = room.fans.find(({ on }) => on);
-          const open = room.openings.find(({ open }) => open);
-          const face = (level: number) => (
-            <>
-              <span className="flex items-center gap-2.5">
-                <span
-                  className="relative grid size-[42px] shrink-0 place-items-center rounded-full"
-                  style={{
-                    background: level ? colorOf(room.lights) : "rgba(255, 255, 255, 0.18)",
-                    color: level ? "#0a0d1f" : undefined,
-                  }}
-                >
-                  <RoomIcon room={room} />
-                  {alert && (
-                    <span className={`absolute -top-1 -right-1 grid size-5 place-items-center rounded-full ${look(isDanger(alert.kind))}`}>
-                      <Icon path="M12 4v10M12 19.5v.01" size={14} />
-                    </span>
-                  )}
-                </span>
-                <span className="text-[19px] font-medium">{degrees(room, language)}</span>
-              </span>
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-[17px] font-medium">{name}</span>
-                <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
-                  {open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />}
-                  {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
-                  {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
-                  {!fan && blows && <Spinner on share={(blows.speed ?? 50) / 100} size={19} />}
-                  {level > 0 && dims ? `${level}%` : ""}
-                </span>
-              </span>
-            </>
-          );
-          const inside =
-            "absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px]";
-          return (
-            <div
-              key={room.id}
-              className="relative h-[118px] overflow-hidden rounded-[24px] border border-white/24 bg-white/14"
-            >
-              {room.lights.length > 0 ? (
-                <Dimmer lights={room.lights} label={dims ? t.brightnessOf(name) : name} onCall={onCall} className={inside}>
-                  {face}
-                </Dimmer>
-              ) : (
-                <div className={inside}>{face(0)}</div>
-              )}
-              {/* Without lights to switch, the whole card opens the room. */}
-              <button
-                aria-label={open ? `${t.open(name)}, ${t.somethingOpen}` : t.open(name)}
-                onClick={() => onOpen(room.id)}
-                className={`absolute top-1.5 right-0.5 grid h-14 w-12 place-items-center rounded-[22px] ${room.lights.length ? "" : "before:absolute before:-top-1.5 before:-right-0.5 before:h-[118px] before:w-[100cqw]"}`}
-              >
-                <Icon path="M9 5l7 7-7 7" size={20} />
-              </button>
-            </div>
-          );
-        })}
+        {rooms.map((room) => (
+          <RoomCard
+            key={room.id}
+            room={room}
+            lights={cardLights(room, chosen)}
+            alert={alerts.find((alert) => alert.room === room.id && room.id !== "")}
+            t={t}
+            language={language}
+            onCall={onCall}
+            onOpen={onOpen}
+          />
+        ))}
       </div>
     </section>
   );
 });
+
+interface CardProps extends Pick<ListProps, "t" | "language" | "onCall" | "onOpen"> {
+  room: Room;
+  /** Those that the card shows and switches. */
+  lights: Light[];
+  alert?: Alert;
+}
+
+/** The icon switches the lights, a drag dims them, and a tap anywhere else opens the room. */
+function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProps) {
+  const card = useRef<HTMLDivElement>(null);
+  const { shown, dragging, wasDrag, drag, control } = useDimmer(lights, onCall, card);
+  const name = roomName(room, t);
+  const dims = lights.some((light) => light.dims);
+  const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
+  const blows = room.fans.find(({ on }) => on);
+  const open = room.openings.find(({ open }) => open);
+  const others = shown === 0 && room.lights.some((light) => light.on && !lights.includes(light));
+  const lit = lights.length === 1 && room.lights.length > 1 ? `${name}, ${lights[0].name}` : name;
+  const icon = (
+    <span
+      className="relative grid size-[42px] place-items-center rounded-full"
+      style={{
+        background: shown ? colorOf(lights) : "rgba(255, 255, 255, 0.18)",
+        color: shown ? "#0a0d1f" : undefined,
+      }}
+    >
+      <RoomIcon room={room} />
+      {alert && (
+        <span className={`absolute -top-1 -right-1 grid size-5 place-items-center rounded-full ${look(isDanger(alert.kind))}`}>
+          <Icon path="M12 4v10M12 19.5v.01" size={14} />
+        </span>
+      )}
+    </span>
+  );
+  // The icon keeps its place while what can be touched around it is larger.
+  const corner = "absolute top-0 left-0 grid h-[66px] w-[62px] place-items-center rounded-[24px] @min-[600px]:w-[72px]";
+  return (
+    <div ref={card} className="relative h-[118px] overflow-hidden rounded-[24px] border border-white/24 bg-white/14">
+      <Level shown={shown} dragging={dragging} />
+      <button
+        aria-label={[t.open(name), open && t.somethingOpen, others && t.othersOn].filter(Boolean).join(", ")}
+        {...drag}
+        onClick={() => wasDrag() || onOpen(room.id)}
+        className={`absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px] ${DRAGGABLE}`}
+      >
+        <span className="flex h-[42px] items-center justify-between pl-[52px]">
+          <span className="text-[19px] font-medium">{degrees(room, language)}</span>
+          <Icon path="M9 5l7 7-7 7" size={20} />
+        </span>
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-[17px] font-medium">{name}</span>
+          <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
+            {open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />}
+            {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
+            {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
+            {!fan && blows && <Spinner on share={(blows.speed ?? 50) / 100} size={19} />}
+            {others && <Icon path={BULB} size={18} />}
+            {shown > 0 && dims ? `${shown}%` : ""}
+          </span>
+        </span>
+      </button>
+      {lights.length > 0 ? (
+        <button
+          aria-label={dims ? t.brightnessOf(lit) : t.lightOf(lit)}
+          {...drag}
+          {...control}
+          className={`${corner} ${DRAGGABLE} disabled:opacity-60`}
+        >
+          {icon}
+        </button>
+      ) : (
+        <span className={`${corner} pointer-events-none`}>{icon}</span>
+      )}
+    </div>
+  );
+}
 
 function LightRow({ light, t, onCall }: { light: Light; t: Strings; onCall: (calls: Call[]) => void }) {
   const [open, setOpen] = useState(false);
@@ -187,6 +215,38 @@ function LightRow({ light, t, onCall }: { light: Light; t: Strings; onCall: (cal
   );
 }
 
+/** Which light the card of the room shows and switches. */
+function CardLight({ lights, chosen, t, onChoose }: { lights: Light[]; chosen?: string; t: Strings; onChoose: RoomSheetProps["onChoose"] }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <label className="mt-3 flex min-h-12 items-center gap-3 px-1.5 text-[15px]">
+        <span className="shrink-0">{t.onTheCard}</span>
+        <select
+          value={lights.some(({ id }) => id === chosen) ? chosen : ""}
+          onChange={({ target }) =>
+            onChoose(target.value || null).then(
+              () => setFailed(false),
+              () => setFailed(true),
+            )
+          }
+          className="h-12 min-w-0 flex-1 rounded-[18px] bg-[#100f3c]/50 px-3.5 text-base text-white"
+        >
+          <option value="" className="bg-white text-ink">{t.everyLight}</option>
+          {lights.map(({ id, name }) => (
+            <option key={id} value={id} className="bg-white text-ink">
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p role="alert" className="px-1.5 text-[15px] font-semibold empty:hidden">
+        {failed && t.alertNotSaved}
+      </p>
+    </>
+  );
+}
+
 function OpeningRow({ opening: { name, door, open }, t }: { opening: Opening; t: Strings }) {
   return (
     <li className="flex min-h-13 items-center gap-3 rounded-[20px] bg-white/12 py-2 pr-4 pl-5">
@@ -210,7 +270,17 @@ interface SheetProps {
   onVisit: (path: string) => void;
 }
 
-export function RoomSheet({ room, language, getHass, t, onCall, onClose, onSetup, onVisit }: SheetProps & { room: Room; language: string; getHass: () => Hass }) {
+interface RoomSheetProps extends SheetProps {
+  room: Room;
+  language: string;
+  getHass: () => Hass;
+  /** The light that the card shows; absent for all of them. */
+  chosen?: string;
+  /** Fails when Home Assistant does not save it. */
+  onChoose: (light: string | null) => Promise<unknown>;
+}
+
+export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall, onClose, onSetup, onVisit }: RoomSheetProps) {
   const bare = controlsOf(room) + room.openings.length + Object.keys(room.readings).length === 0;
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
@@ -226,6 +296,7 @@ export function RoomSheet({ room, language, getHass, t, onCall, onClose, onSetup
           <LightRow key={light.id} light={light} t={t} onCall={onCall} />
         ))}
       </ul>
+      {room.lights.length > 1 && <CardLight lights={room.lights} chosen={chosen} t={t} onChoose={onChoose} />}
       {room.climates.length > 0 && (
         <div className="mt-5 flex flex-col gap-5">
           <ClimateRows

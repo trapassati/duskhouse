@@ -12,6 +12,8 @@ export interface HomePrefs {
   order?: Block[];
   /** The areas whose cards are not shown. */
   rooms?: string[];
+  /** The light that the card of an area shows and switches, instead of all of them. */
+  lights?: Record<string, string>;
   /** The people who are not shown. */
   people?: string[];
 }

@@ -38,7 +38,7 @@ export function Customize({ home, rooms, people, has, t, onChange, onClose }: Pr
   );
   const title = "mt-5 mb-2 px-1.5 text-base font-semibold";
   const blocks = orderOf(home).filter((block) => block === "rooms" || has.includes(block));
-  const usual = !home.hidden?.length && !home.rooms?.length && !home.people?.length && orderOf(home).join() === BLOCKS.join();
+  const usual = !home.hidden?.length && !home.rooms?.length && !home.people?.length && !Object.keys(home.lights ?? {}).length && orderOf(home).join() === BLOCKS.join();
   return (
     <Sheet title={t.customize} t={t} onClose={onClose}>
       <p className="px-1.5 text-[15px]">{t.customizeHint}</p>

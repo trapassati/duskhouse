@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+Cards that do not switch a light by accident.
+
+- On the card of a room, only the round icon switches the lights. A tap anywhere else opens the room, and a drag still dims.
+- In a room with more lights, choose under **On the card** which one its card shows, switches and dims. Each person has their own choice. A small bulb tells when that light is off and another is on.
+
 ## 0.10.1
 
 - On computers and tablets the house stands above the alerts and the quick scenes, which no longer hide its foot and the dog.

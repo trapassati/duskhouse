@@ -16,7 +16,7 @@ import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { readSeries, scaleOf, seriesFrom } from "./readings";
 import { shadeCall, shadeOf } from "./shades";
 import { planScene, shownScenes, wantOf, type SceneConfig } from "./scenes";
-import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
+import { callsFor, cardLights, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 import type { Hass } from "./types";
 
 describe("rooms", () => {
@@ -30,6 +30,14 @@ describe("rooms", () => {
     add("light.secret", { hidden: true });
     add("light.group", { area_id: "kitchen" }, { entity_id: ["light.worktop", "light.table"] });
     expect(roomsOf(hass)).toEqual(roomsOf(pretendHome()));
+  });
+
+  it("shows on a card the chosen light, or all of them when it is gone", () => {
+    const kitchen = roomsOf(pretendHome())[2];
+    const ids = (chosen?: Record<string, string>) => cardLights(kitchen, chosen).map(({ id }) => id);
+    expect(ids()).toEqual(["light.table", "light.worktop"]);
+    expect(ids({ kitchen: "light.worktop" })).toEqual(["light.worktop"]);
+    expect(ids({ kitchen: "light.gone", study: "light.table" })).toEqual(["light.table", "light.worktop"]);
   });
 
   it("finds the area through the device and puts lights without one last", () => {

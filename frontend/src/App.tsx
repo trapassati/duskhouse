@@ -394,6 +394,7 @@ export function App({ hass, narrow, config }: Props) {
               <Rooms
                 key={block}
                 rooms={cards}
+                chosen={home.lights}
                 empty={rooms.length === 0}
                 alerts={alerts}
                 onAlerts={openAlerts}
@@ -511,7 +512,20 @@ export function App({ hass, narrow, config }: Props) {
         />
       )}
       {watched.length > 0 && <CameraSheet cameras={watched} t={t} getHass={getHass} onClose={close} />}
-      {room && <RoomSheet room={room} language={hass.language} getHass={getHass} {...sheet} />}
+      {room && (
+        <RoomSheet
+          key={room.id}
+          room={room}
+          language={hass.language}
+          getHass={getHass}
+          chosen={home.lights?.[room.id]}
+          onChoose={(light) => {
+            const { [room.id]: _, ...lights } = home.lights ?? {};
+            return setHome({ ...home, lights: light ? { ...lights, [room.id]: light } : lights });
+          }}
+          {...sheet}
+        />
+      )}
       {/* It would cover the controls of a panel. */}
       <Toast notice={open ? null : notice} t={t} />
       {open?.panel !== "guide" && (
