@@ -14,11 +14,12 @@ interface Props {
   onOptions?: () => void;
   onAlerts: () => void;
   onRooms?: () => void;
+  onScenes?: () => void;
   onOrder?: () => void;
   onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onAlerts, onRooms, onOrder, onGuide }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onAlerts, onRooms, onScenes, onOrder, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
@@ -31,6 +32,14 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onAlerts
         >
           {t.alerts}
         </button>
+        {onScenes && (
+          <button
+            onClick={onScenes}
+            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.scenes}
+          </button>
+        )}
         {onRooms && (
           <button
             onClick={onRooms}

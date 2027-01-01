@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+Quick scenes.
+
+- **Night**, **Leaving home** and **Back home** are above the rooms. They work at once: night and leaving turn the lights off, and ventilation and thermostats go to the mode that suits, if they have one. Climate devices that are off stay off.
+- After a tap you read what changed, and can undo it.
+- Choose what each scene does with every device under **More > Quick scenes**, and show the scenes and scripts of Home Assistant there too.
+
 ## 0.3.0
 
 Alerts.

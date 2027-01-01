@@ -19,6 +19,8 @@ import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
 import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
 import { BULB, LightsSheet, roomName, Rooms, RoomSheet } from "./RoomCards";
+import { SceneButtons, SceneSetup, Toast, type Notice } from "./SceneViews";
+import { ownScenes, planScene, readScenes, saveScenes, shownScenes, type SceneConfig, type SceneKind } from "./scenes";
 import { Settings } from "./Settings";
 import type { Hass, PanelConfig } from "./types";
 import { Sun, Tone, Weather } from "./Weather";
@@ -49,7 +51,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -109,6 +111,12 @@ export function App({ hass, narrow, config }: Props) {
       ? []
       : alertsOf(hass, rooms, weather.condition).filter(({ id, kind }) => !canHide(kind) || !unwanted.includes(id)),
   );
+  const [scenes, setScenes] = useState<SceneConfig>();
+  useEffect(() => {
+    readScenes(latest.current).then(setScenes);
+  }, []);
+  const sceneKinds = useSteady(scenes ? shownScenes(scenes, rooms) : []);
+  const otherScenes = useSteady(scenes?.entities?.length ? ownScenes(hass).filter(({ id }) => scenes.entities!.includes(id)) : []);
   const moment = momentOf(hass, now.getHours());
   const condition = trial ?? weather.condition;
   // A tried effect comes with a temperature that suits it.
@@ -146,6 +154,42 @@ export function App({ hass, narrow, config }: Props) {
   const call = useCallback((calls: Call[]) => {
     for (const { domain, service, data, ids } of withDomain(calls))
       latest.current.callService(domain, service, data, { entity_id: ids }).catch(() => undefined);
+  }, []);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.onUndo ? 10_000 : 4_000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const ready = useRef({ rooms, scenes, t });
+  ready.current = { rooms, scenes, t };
+  const runScene = useCallback(async (scene: SceneKind | { id: string; name: string }) => {
+    const { rooms, scenes, t } = ready.current;
+    // Home Assistant shows the reason of a failure by itself.
+    const send = async (calls: Call[]) =>
+      (
+        await Promise.allSettled(
+          withDomain(calls).map(({ domain, service, data, ids }) =>
+            latest.current.callService(domain, service, data, { entity_id: ids }),
+          ),
+        )
+      ).every(({ status }) => status === "fulfilled");
+    if (typeof scene === "object") {
+      const ok = await send([{ service: "turn_on", data: {}, ids: [scene.id] }]);
+      return setNotice({ text: (ok ? t.sceneStarted : t.sceneFailed)(scene.name) });
+    }
+    const { calls, undo, lightsOff, lightsOn, climates } = planScene(scenes ?? {}, scene, rooms);
+    const name = t.scene[scene];
+    const ok = await send(calls);
+    setNotice({
+      text: ok ? t.sceneDone(name, lightsOff, lightsOn, climates) : t.sceneFailed(name),
+      onUndo: undo.length
+        ? async () => {
+            setNotice(null);
+            setNotice({ text: (await send(undo)) ? t.undone : t.sceneFailed(t.undo) });
+          }
+        : undefined,
+    });
   }, []);
   const getHass = useCallback(() => latest.current, []);
   const openGate = async (gate: Gate) => {
@@ -271,7 +315,14 @@ export function App({ hass, narrow, config }: Props) {
           </div>
           </div>
           <div className={`columns ${SIDES} pb-[calc(var(--bottom)+100px)]`}>
-            {own === undefined ? <div /> : <Rooms rooms={rooms} alerts={alerts} onAlerts={openAlerts} t={t} language={hass.language} onCall={call} onOpen={openRoom} />}
+            {own === undefined ? (
+              <div />
+            ) : (
+              <div>
+                <SceneButtons kinds={sceneKinds} others={otherScenes} t={t} onScene={runScene} />
+                <Rooms rooms={rooms} alerts={alerts} onAlerts={openAlerts} t={t} language={hass.language} onCall={call} onOpen={openRoom} />
+              </div>
+            )}
             {cameras.length > 0 && <Cameras cameras={cameras} t={t} onOpen={openCamera} />}
           </div>
         </div>
@@ -287,6 +338,7 @@ export function App({ hass, narrow, config }: Props) {
           onOptions={hass.user?.is_admin ? openOptions : undefined}
           onAlerts={() => setOpen({ panel: "alerts" })}
           onRooms={openSetup}
+          onScenes={hass.user?.is_admin && scenes ? () => setOpen({ panel: "scenes" }) : undefined}
           onOrder={hass.user?.is_admin && rooms.length > 1 ? () => setOpen({ panel: "order" }) : undefined}
           onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
         />
@@ -331,6 +383,16 @@ export function App({ hass, narrow, config }: Props) {
           onClose={close}
         />
       )}
+      {open?.panel === "scenes" && scenes && (
+        <SceneSetup
+          config={scenes}
+          rooms={rooms}
+          others={ownScenes(hass)}
+          t={t}
+          onSave={(next) => saveScenes(latest.current, next).then(() => setScenes(next))}
+          onClose={close}
+        />
+      )}
       {open?.panel === "energy" && sources && (
         <EnergySheet
           hass={hass}
@@ -353,6 +415,7 @@ export function App({ hass, narrow, config }: Props) {
       )}
       {watched.length > 0 && <CameraSheet cameras={watched} t={t} getHass={getHass} onClose={close} />}
       {room && <RoomSheet room={room} language={hass.language} {...sheet} />}
+      <Toast notice={notice} t={t} />
       {open?.panel !== "guide" && (
         <Bar label={t.actions} items={items} active={open?.panel ?? null} onPick={pick} />
       )}

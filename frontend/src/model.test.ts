@@ -8,6 +8,7 @@ import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
+import { planScene, shownScenes, wantOf, type SceneConfig } from "./scenes";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 
 describe("rooms", () => {
@@ -280,6 +281,54 @@ describe("climate", () => {
     expect(stepped(thermostat, 19.3, -1)).toBe(19);
     expect(stepped(thermostat, 30, 1)).toBe(30);
     expect(stepped({ ...thermostat, step: 0.1 }, 19.2, 1)).toBe(19.3);
+  });
+});
+
+describe("quick scenes", () => {
+  const rooms = (change?: (hass: ReturnType<typeof pretendHome>) => void) => {
+    const hass = pretendHome();
+    change?.(hass);
+    return roomsOf(hass);
+  };
+
+  it("turns the lights off and picks the modes that suit, and can put all back", () => {
+    const plan = planScene({}, "away", rooms());
+    expect(plan).toMatchObject({ lightsOff: 4, lightsOn: 0, climates: 3 });
+    expect(plan.calls[0]).toMatchObject({ service: "turn_off" });
+    expect(plan.calls.slice(1).map(({ ids, data }) => [ids[0], data.preset_mode]).sort()).toEqual([
+      ["climate.air", "AwayHome"],
+      ["climate.bathroom", "away"],
+      ["climate.bedroom", "away"],
+    ]);
+    expect(plan.undo).toContainEqual({ service: "turn_on", data: { brightness_pct: 65 }, ids: ["light.floor_lamp"] });
+    expect(plan.undo).toContainEqual({ domain: "climate", service: "set_preset_mode", data: { preset_mode: "Smart" }, ids: ["climate.air"] });
+  });
+
+  it("leaves thermostats without a night mode alone, and what is off stays off", () => {
+    expect(planScene({}, "night", rooms()).climates).toBe(1);
+    const off = rooms((hass) => {
+      hass.states["climate.air"].state = "off";
+      hass.states["light.table"].state = "unavailable";
+    });
+    expect(planScene({}, "night", off)).toMatchObject({ climates: 0, lightsOff: 3 });
+  });
+
+  it("does nothing when all is in place", () => {
+    expect(planScene({}, "home", rooms())).toMatchObject({ calls: [], undo: [] });
+  });
+
+  it("follows what was chosen, and hides what has nothing to do", () => {
+    const config: SceneConfig = {
+      hidden: ["night"],
+      wants: { away: { "light.porch": "leave", "light.desk": "on", "climate.air": "mode:Gone" } },
+    };
+    const home = rooms();
+    const plan = planScene(config, "away", home);
+    expect(plan).toMatchObject({ lightsOff: 3, lightsOn: 1, climates: 2 });
+    expect(plan.calls.flatMap(({ ids }) => ids)).not.toContain("light.porch");
+    expect(wantOf(config, "away", home[0].climates[0])).toBe("mode:away");
+    expect(shownScenes(config, home)).toEqual(["away", "home"]);
+    expect(shownScenes({}, home.map((room) => ({ ...room, climates: [] })))).toEqual(["night", "away"]);
   });
 });
 

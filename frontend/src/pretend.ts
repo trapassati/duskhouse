@@ -68,6 +68,8 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     current_temperature,
     temperature,
     hvac_action,
+    preset_modes: ["none", "away"],
+    preset_mode: "none",
   });
   add("climate.bedroom", "heat", thermostat(19.6, 19, "idle"), { area_id: "bedroom" });
   add("climate.bathroom", "heat", thermostat(22.3, 23, "heating"), { area_id: "bathroom" });
@@ -98,6 +100,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   sensor("sensor.motion_battery", "64", "battery", "Motion sensor", "study");
   sensor("binary_sensor.window", "off", "window", "Kitchen window", "kitchen");
   sensor("binary_sensor.leak", "off", "moisture", "Sink", "kitchen");
+  add("scene.film", "unknown", { friendly_name: "Film" });
   add("lock.intercom", "locked", { supported_features: 0 }, { area_id: "living" });
   add("cover.gate", "closed", { supported_features: 11 });
   const view = (sky: string, ground: string) =>
@@ -134,6 +137,8 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);
       if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
+      if (message.type === "duskhouse/scenes/get") return (stored.scenes ?? null) as T;
+      if (message.type === "duskhouse/scenes/save") return (stored.scenes = message.config) as T;
       if (message.type === "duskhouse/gates/save") return null as T;
       if (message.type === "duskhouse/rooms/save") return (stored.rooms = message.config) as T;
       if (message.type === "config/entity_registry/list") return Object.values(hass.entities).map((entry) => ({ original_name: "Light", ...entry })) as never;

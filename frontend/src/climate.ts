@@ -23,6 +23,9 @@ export interface Thermostat {
   step: number;
   mode: string;
   modes: Choice[];
+  /** Such as "away", if it has any. */
+  preset: string | null;
+  presets: Choice[];
 }
 
 export interface Ventilation {
@@ -114,6 +117,8 @@ export function climateOf(hass: Hass, state: EntityState): Climate {
     max: number(attributes.max_temp) ?? 35,
     step: number(attributes.target_temp_step) ?? (hass.config.unit_system.temperature === "°F" ? 1 : 0.5),
     mode: state.state,
+    preset: typeof attributes.preset_mode === "string" ? attributes.preset_mode : null,
+    presets: choices("preset_mode", "preset_modes"),
     modes: strings(attributes.hvac_modes).map((mode) => ({
       id: mode,
       name: hass.formatEntityState?.(state, mode) ?? mode,

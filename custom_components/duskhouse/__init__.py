@@ -17,7 +17,7 @@ from .const import (
     PANEL_URL_PATH,
     STATIC_URL,
 )
-from .rooms import async_register_commands, rooms_store
+from .rooms import async_register_commands, rooms_store, scenes_store
 
 DATA_STATIC = f"{DOMAIN}_static_registered"
 
@@ -44,8 +44,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Forget the rooms together with the integration."""
+    """Forget the rooms and the scenes together with the integration."""
     await rooms_store(hass).async_remove()
+    await scenes_store(hass).async_remove()
 
 
 async def _async_show_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:

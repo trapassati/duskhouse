@@ -1,6 +1,7 @@
 import type { AlertKind } from "./alerts";
 import type { Condition } from "./model";
 import type { GateKind } from "./gates";
+import type { SceneKind } from "./scenes";
 import type { Swatch } from "./rooms";
 
 const en = {
@@ -114,6 +115,31 @@ const en = {
   options: "Choose gates and weather",
   menu: "Home Assistant menu",
   settings: "Settings",
+  scenes: "Quick scenes",
+  scene: { night: "Night", away: "Leaving home", home: "Back home" } satisfies Record<SceneKind, string>,
+  sceneDone: (name: string, off: number, on: number, climates: number) => {
+    const lights = (n: number) => (n === 1 ? "1 light" : `${n} lights`);
+    const parts = [
+      off && `${lights(off)} turned off`,
+      on && `${lights(on)} turned on`,
+      climates && (climates === 1 ? "1 climate device set" : `${climates} climate devices set`),
+    ].filter(Boolean);
+    return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: nothing to change`;
+  },
+  sceneStarted: (name: string) => `${name}: started`,
+  sceneFailed: (name: string) => `${name}: not every device answered`,
+  undone: "Everything is back as it was",
+  undo: "Undo",
+  scenesHint: "Open a scene to choose what it does. The switch shows it on the home page or hides it, for everyone.",
+  sceneHint: "Each choice is saved at once. Climate devices that are off stay off.",
+  sceneLeave: "Leave as is",
+  sceneOff: "Turn off",
+  sceneOn: "Turn on",
+  allScenes: "All the scenes",
+  haScenes: "From Home Assistant",
+  noHaScenes: "The scenes and scripts you create in Home Assistant can be shown too.",
+  showScene: (name: string) => `Show ${name} on the home page`,
+  scenesNotSaved: "Not saved. If you have just updated Duskhouse, restart Home Assistant and try again.",
   alerts: "Alerts",
   alertCount: (n: number) => `${n} alerts`,
   alert: {
@@ -317,6 +343,30 @@ const it: Strings = {
   options: "Scegli cancelli e meteo",
   menu: "Menu di Home Assistant",
   settings: "Impostazioni",
+  scenes: "Scene rapide",
+  scene: { night: "Notte", away: "Esco di casa", home: "Sono a casa" },
+  sceneDone: (name, off, on, climates) => {
+    const parts = [
+      off && (off === 1 ? "1 luce spenta" : `${off} luci spente`),
+      on && (on === 1 ? "1 luce accesa" : `${on} luci accese`),
+      climates && (climates === 1 ? "1 dispositivo del clima impostato" : `${climates} dispositivi del clima impostati`),
+    ].filter(Boolean);
+    return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: niente da cambiare`;
+  },
+  sceneStarted: (name) => `${name}: avviata`,
+  sceneFailed: (name) => `${name}: non tutti i dispositivi hanno risposto`,
+  undone: "È tornato tutto come prima",
+  undo: "Annulla",
+  scenesHint: "Apri una scena per scegliere che cosa fa. L'interruttore la mostra nella home o la nasconde, per tutti.",
+  sceneHint: "Ogni scelta si salva subito. I dispositivi del clima spenti restano spenti.",
+  sceneLeave: "Lascia com'è",
+  sceneOff: "Spegni",
+  sceneOn: "Accendi",
+  allScenes: "Tutte le scene",
+  haScenes: "Da Home Assistant",
+  noHaScenes: "Qui puoi mostrare anche le scene e gli script che crei in Home Assistant.",
+  showScene: (name) => `Mostra ${name} nella home`,
+  scenesNotSaved: "Non è stato salvato. Se hai appena aggiornato Duskhouse, riavvia Home Assistant e riprova.",
   alerts: "Avvisi",
   alertCount: (n) => `${n} avvisi`,
   alert: {

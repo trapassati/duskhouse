@@ -1,4 +1,4 @@
-"""What people set in the app: the rooms, beside the areas, and the gates."""
+"""What people set in the app: the rooms, beside the areas, the gates and the scenes."""
 
 from __future__ import annotations
 
@@ -37,6 +37,23 @@ ROOMS_SCHEMA = probatio.Schema(
 )
 
 
+# "hidden": the scenes that are not shown.
+# "wants": what each scene does with a device, where it is not the default.
+# "entities": the scenes and scripts of Home Assistant that are shown too.
+SCENES_SCHEMA = probatio.Schema(
+    {
+        probatio.Optional("hidden"): [str],
+        probatio.Optional("wants"): {str: {str: str}},
+        probatio.Optional("entities"): [str],
+    }
+)
+
+
+def scenes_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
+    """Return the file the scenes are kept in."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.scenes")
+
+
 def rooms_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
     """Return the file the rooms are kept in."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.rooms")
@@ -48,6 +65,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_get_rooms)
     websocket_api.async_register_command(hass, ws_save_rooms)
     websocket_api.async_register_command(hass, ws_save_gates)
+    websocket_api.async_register_command(hass, ws_get_scenes)
+    websocket_api.async_register_command(hass, ws_save_scenes)
 
 
 @websocket_api.websocket_command({probatio.Required("type"): "duskhouse/rooms/get"})
@@ -98,4 +117,31 @@ def ws_save_gates(
     options = {key: value for key, value in entry.options.items() if key not in gates}
     options |= {key: value for key, value in gates.items() if value}
     hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "duskhouse/scenes/get"}
+)
+@websocket_api.async_response
+async def ws_get_scenes(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send the saved scenes, or nothing if there are none."""
+    connection.send_result(msg["id"], await scenes_store(hass).async_load())
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "duskhouse/scenes/save",
+        probatio.Required("config"): SCENES_SCHEMA,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_scenes(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Save the scenes for everyone."""
+    await scenes_store(hass).async_save(msg["config"])
     connection.send_result(msg["id"])
