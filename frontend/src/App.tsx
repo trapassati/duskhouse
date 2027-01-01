@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readOwnRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
 import { camerasOf } from "./cameras";
@@ -8,7 +9,8 @@ import { House } from "./House";
 import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
 import { momentOf, outdoors, type Condition } from "./model";
-import { glowsOf, lightsOn, roomsOf, type Call } from "./rooms";
+import { RoomSetup } from "./RoomSetup";
+import { glowsOf, lightsOn, roomsOf, type Call, type OwnRooms } from "./rooms";
 import { BULB, LightsSheet, Rooms, RoomSheet } from "./RoomCards";
 import { Settings } from "./Settings";
 import type { Hass, PanelConfig } from "./types";
@@ -40,7 +42,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" }
+  | { panel: "settings" | "lights" | "cameras" | "setup" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -66,7 +68,12 @@ export function App({ hass, narrow, config }: Props) {
   const [trial, setTrial] = useState<Condition | null>(null);
 
   const t = stringsFor(hass.language);
-  const rooms = useSteady(roomsOf(hass));
+  // Undefined until Home Assistant answers, so that no device shows up in the wrong room.
+  const [own, setOwn] = useState<OwnRooms | null>();
+  useEffect(() => {
+    readOwnRooms(latest.current).then(setOwn);
+  }, []);
+  const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own));
   const cameras = useSteady(camerasOf(hass));
   const gates = gatesOf(hass, config);
   const weather = outdoors(hass, config);
@@ -113,7 +120,7 @@ export function App({ hass, narrow, config }: Props) {
     history.pushState(null, "", path);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   };
-  const openAreas = (area: string) => visit(area ? `/config/areas/area/${area}` : "/config/areas/dashboard");
+  const openSetup = hass.user?.is_admin ? () => setOpen({ panel: "setup" }) : undefined;
   const openOptions = () => visit("/config/integrations/integration/duskhouse");
 
   const hasLights = rooms.some(({ lights }) => lights.length > 0);
@@ -138,7 +145,7 @@ export function App({ hass, narrow, config }: Props) {
   };
   const room = open?.panel === "room" ? rooms.find(({ id }) => id === open.id) : undefined;
   const watched = open?.panel === "cameras" ? cameras : open?.panel === "camera" ? cameras.filter(({ id }) => id === open.id) : [];
-  const sheet = { t, onCall: call, onClose: close, onAreas: hass.user?.is_admin ? openAreas : undefined };
+  const sheet = { t, onCall: call, onClose: close, onSetup: openSetup };
 
   return (
     <div
@@ -207,7 +214,7 @@ export function App({ hass, narrow, config }: Props) {
             </div>
           </div>
           <div className="columns">
-            <Rooms rooms={rooms} t={t} language={hass.language} onCall={call} onOpen={openRoom} />
+            {own === undefined ? <div /> : <Rooms rooms={rooms} t={t} language={hass.language} onCall={call} onOpen={openRoom} />}
             {cameras.length > 0 && <Cameras cameras={cameras} t={t} onOpen={openCamera} />}
           </div>
         </div>
@@ -221,8 +228,10 @@ export function App({ hass, narrow, config }: Props) {
           onTrial={setTrial}
           onClose={close}
           onOptions={hass.user?.is_admin ? openOptions : undefined}
+          onRooms={openSetup}
         />
       )}
+      {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} t={t} onKept={setOwn} onClose={close} />}
       {open?.panel === "lights" && <LightsSheet rooms={rooms} {...sheet} />}
       {open?.panel === "gates" && gates.length > 0 && (
         <GateSheet

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { gateService, gatesOf } from "./gates";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
-import { pretendHome } from "./pretend";
-import { callsFor, colorCall, glowsOf, lightsOn, roomsOf, swatchesFor, SWATCHES } from "./rooms";
+import { planFor, saveRooms, undoRooms } from "./areas";
+import { roomsFrom } from "./dashboard";
+import { pretendDashboard, pretendHome } from "./pretend";
+import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, type OwnRooms } from "./rooms";
 
 describe("rooms", () => {
   it("leaves out status LEDs, hidden lights and groups of listed lights", () => {
@@ -66,6 +68,84 @@ describe("light calls", () => {
     expect([table, worktop, lamp].map((light) => swatchesFor(light).length)).toEqual([0, 4, 8]);
     expect(colorCall(worktop, SWATCHES[0]).data).toEqual({ color_temp_kelvin: 2700 });
     expect(colorCall(lamp, SWATCHES[6]).data).toEqual({ rgb_color: [50, 110, 255] });
+  });
+});
+
+describe("rooms from a dashboard", () => {
+  const hass = pretendHome();
+  const ids = placeable(hass).map((state) => state.entity_id);
+  const found = roomsFrom(pretendDashboard, ids, hass.areas);
+
+  it("reads sections, headings, cards and views, but not kinds of device", () => {
+    expect(found).toEqual({
+      rooms: { "room:porch": { name: "Porch" } },
+      entities: {
+        "light.ceiling": "living",
+        "light.porch": "room:porch",
+        "light.desk": "study",
+        "light.bedside": "bedroom",
+      },
+    });
+  });
+
+  it("finds an area even when another card shows the same device elsewhere", () => {
+    const config = {
+      views: [
+        { title: "Favourites of Ada", cards: [{ entity: "light.porch" }] },
+        { title: "Kitchen", cards: [{ type: "grid", cards: [{ entities: ["light.porch"] }] }] },
+      ],
+    };
+    expect(roomsFrom(config, ids, hass.areas).entities).toEqual({ "light.porch": "kitchen" });
+  });
+
+  it("hides devices and falls back to the area when a saved one is gone", () => {
+    const rooms = roomsOf(hass, { entities: { "light.table": null, "light.desk": "gone", "light.worktop": "" } });
+    expect(rooms.map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Living room", "Study", ""]);
+    expect(rooms[3].lights.map((light) => light.id)).toEqual(["light.desk"]);
+  });
+
+  it("does without a dashboard", () => {
+    expect(roomsFrom({ strategy: { type: "home" } }, ids, hass.areas).entities).toEqual({});
+  });
+});
+
+describe("writing the areas", () => {
+  it("changes as little as possible", () => {
+    const hass = pretendHome();
+    hass.devices.lamp = {};
+    hass.devices.strip = {};
+    hass.entities["light.porch"].device_id = "lamp";
+    for (const id of ["light.strip_a", "light.strip_b"]) {
+      hass.states[id] = { entity_id: id, state: "off", attributes: {} };
+      hass.entities[id] = { entity_id: id, device_id: "strip" };
+    }
+    hass.states["light.yaml"] = { entity_id: "light.yaml", state: "off", attributes: {} };
+    const plan = planFor(hass, null, {
+      "light.ceiling": "living",
+      "light.desk": "bedroom",
+      "light.porch": "study",
+      "light.strip_a": "study",
+      "light.strip_b": "living",
+      "light.worktop": "",
+      "light.table": null,
+      "light.yaml": "kitchen",
+    });
+    expect(plan).toEqual({
+      devices: { lamp: "study" },
+      entities: { "light.desk": "bedroom", "light.strip_a": "study", "light.strip_b": "living" },
+      own: { "light.worktop": "", "light.table": null, "light.yaml": "kitchen" },
+    });
+  });
+
+  it("creates the missing room and puts everything back", async () => {
+    const hass = pretendHome();
+    const before = roomsOf(hass);
+    let own: OwnRooms | null = null;
+    const kept = (next: OwnRooms) => (own = next);
+    await saveRooms(hass, null, { "light.porch": "room:porch", "light.desk": null }, { "room:porch": { name: "Porch" } }, kept);
+    expect(roomsOf(hass, own).map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Kitchen", "Living room", "Porch"]);
+    await undoRooms(hass, own!, kept);
+    expect(roomsOf(hass, own)).toEqual(before);
   });
 });
 

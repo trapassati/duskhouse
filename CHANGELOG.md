@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.4
+
+Rooms from your dashboard.
+
+- **Rooms and devices**, under More, reads the rooms from your dashboards and proposes one for each device. After you confirm, it writes them in the areas of Home Assistant and creates the missing ones.
+- The last change can be undone. Areas it created stay.
+- A device can be left out of Duskhouse without hiding it in Home Assistant.
+- Lights set up in YAML are shown too.
+
 ## 0.0.3
 
 Gates and cameras.

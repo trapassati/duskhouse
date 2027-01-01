@@ -24,6 +24,18 @@ export interface Room {
   lights: Light[];
 }
 
+/** What Duskhouse keeps about rooms: only what the areas of Home Assistant cannot say. */
+export interface OwnRooms {
+  /** An area, for a device without a registry entry; "" for no room; null to hide it. */
+  entities: Record<string, string | null>;
+  /** The areas from before the last change. */
+  undo?: {
+    entities: Record<string, string | null>;
+    devices: Record<string, string | null>;
+    own: Record<string, string | null>;
+  };
+}
+
 const number = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 function lightOf(state: EntityState): Light {
@@ -47,23 +59,36 @@ function lightOf(state: EntityState): Light {
   };
 }
 
+/** The devices that belong in a room. Those set up in YAML have no entry. */
+export const placeable = (hass: Hass): EntityState[] =>
+  Object.keys(hass.states)
+    .filter((id) => id.startsWith("light.") || id.startsWith("climate."))
+    // Status LEDs and the like carry a category: they do not light a room.
+    .filter((id) => !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
+    .map((id) => hass.states[id]);
+
+/** The room of a device: what was set here, or else its area. */
+export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string): string | null {
+  const set = own?.entities[id];
+  if (set === null) return null;
+  if (set !== undefined && (set === "" || hass.areas[set])) return set;
+  const entry = hass.entities[id];
+  const area = entry?.area_id || (entry?.device_id && hass.devices[entry.device_id]?.area_id) || "";
+  return hass.areas[area] ? area : "";
+}
+
 /**
  * The areas that have lights or a temperature, in alphabetical order, so a
  * window of the house always belongs to the same room. The lights without an
  * area come last, in a room with an empty id, so that none goes missing.
  */
-export function roomsOf(hass: Hass): Room[] {
+export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
   const lights = new Map<string, EntityState[]>();
   const climates = new Map<string, EntityState[]>();
-  for (const entry of Object.values(hass.entities)) {
-    const kind = entry.entity_id.startsWith("light.") ? lights : entry.entity_id.startsWith("climate.") ? climates : null;
-    // Status LEDs and the like carry a category: they do not light a room.
-    if (!kind || entry.hidden || entry.entity_category) continue;
-    const state = hass.states[entry.entity_id];
-    if (!state) continue;
-    const area = entry.area_id || (entry.device_id && hass.devices[entry.device_id]?.area_id) || "";
-    const key = hass.areas[area] ? area : "";
-    kind.set(key, [...(kind.get(key) ?? []), state]);
+  for (const state of placeable(hass)) {
+    const kind = state.entity_id.startsWith("light.") ? lights : climates;
+    const key = roomOf(hass, own, state.entity_id);
+    if (key !== null) kind.set(key, [...(kind.get(key) ?? []), state]);
   }
 
   // A group of lights that are all listed would count them twice.
@@ -77,7 +102,7 @@ export function roomsOf(hass: Hass): Room[] {
     const measured = Number.parseFloat(sensor?.state ?? "");
     // A thermostat knows the room better than a fan that also measures the air.
     const aims = (state: EntityState) => (number(state.attributes.temperature) === null ? 1 : 0);
-    const climate = [...((area && climates.get(id)) || [])].sort((a, b) => aims(a) - aims(b));
+    const climate = [...((id && climates.get(id)) || [])].sort((a, b) => aims(a) - aims(b));
     return {
       id,
       name: area?.name ?? "",

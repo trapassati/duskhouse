@@ -13,9 +13,10 @@ interface Props {
   onClose: () => void;
   /** Opens the options of the integration; absent for people who cannot change them. */
   onOptions?: () => void;
+  onRooms?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms }: Props) {
   const [home, setHome] = useState<boolean | null>(null);
   const [message, setMessage] = useState(t.homeHint);
   const [busy, setBusy] = useState(false);
@@ -58,10 +59,18 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions }: Props)
         <p role="status" className="mt-3 px-1.5 text-[15px]">
           {message}
         </p>
+        {onRooms && (
+          <button
+            onClick={onRooms}
+            className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.roomSetup}
+          </button>
+        )}
         {onOptions && (
           <button
             onClick={onOptions}
-            className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
           >
             {t.options}
           </button>

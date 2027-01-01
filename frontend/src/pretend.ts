@@ -1,5 +1,27 @@
 import type { EntityEntry, EntityState, Hass } from "./types";
 
+/** Rooms as people often write them: one by section, one by heading, one by card. */
+export const pretendDashboard = {
+  views: [
+    {
+      title: "Home",
+      sections: [
+        {
+          cards: [
+            { type: "heading", heading: "Living room" },
+            { type: "tile", entity: "light.ceiling" },
+            { type: "heading", heading: "Porch \u{1F33F}" },
+            { type: "tile", entity: "light.porch", tap_action: { target: { entity_id: "light.desk" } } },
+          ],
+        },
+        { title: "Lights", cards: [{ type: "entities", title: "Study", entities: ["light.desk"] }] },
+      ],
+    },
+    { title: "Bedroom", cards: [{ type: "vertical-stack", cards: [{ type: "light", entity: "light.bedside" }] }] },
+    { title: "Lights", cards: [{ type: "entities", entities: [{ entity: "light.table" }] }] },
+  ],
+};
+
 /** A pretend home, for development and tests. No real device is involved. */
 export function pretendHome(language = "en", onChange?: (hass: Hass) => void): Hass {
   const states: Record<string, EntityState> = {};
@@ -51,6 +73,24 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     config: { unit_system: { temperature: "°C" } },
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);
+      if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
+      if (message.type === "duskhouse/rooms/save") return (stored.rooms = message.config) as T;
+      if (message.type === "config/area_registry/create") {
+        const area_id = String(message.name).toLowerCase();
+        hass.areas = { ...hass.areas, [area_id]: { area_id, name: String(message.name) } };
+        return { area_id } as T;
+      }
+      const registry = String(message.type).match(/^config\/(entity|device)_registry\/update$/)?.[1];
+      if (registry) {
+        const area_id = message.area_id as string | null;
+        const id = String(message[`${registry}_id`]);
+        if (registry === "entity") hass.entities = { ...hass.entities, [id]: { ...hass.entities[id], area_id } };
+        else hass.devices = { ...hass.devices, [id]: { area_id } };
+        onChange?.(hass);
+        return null as T;
+      }
+      if (message.type === "lovelace/dashboards/list") return [] as T;
+      if (message.type === "lovelace/config") return pretendDashboard as T;
       if (message.type === "camera/capabilities") return { frontend_stream_types: [] } as T;
       if (message.type === "frontend/set_user_data") stored[key] = message.value;
       return { value: stored[key] ?? null } as T;

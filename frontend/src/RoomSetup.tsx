@@ -1,0 +1,165 @@
+import { useEffect, useMemo, useState } from "react";
+import { saveRooms, undoRooms } from "./areas";
+import { readDashboards, roomsFrom, type Dashboard } from "./dashboard";
+import type { Strings } from "./i18n";
+import { placeable, roomOf, type OwnRooms } from "./rooms";
+import { Sheet } from "./Sheet";
+import type { Hass } from "./types";
+
+const HIDDEN = "hidden";
+
+interface Props {
+  hass: Hass;
+  own: OwnRooms | null;
+  t: Strings;
+  onKept: (own: OwnRooms) => void;
+  onClose: () => void;
+}
+
+/** Puts every device in its room, starting from what a dashboard says. */
+export function RoomSetup({ hass, own, t, onKept, onClose }: Props) {
+  const devices = useMemo(
+    () =>
+      placeable(hass).map(({ entity_id: id, attributes }) => ({ id, name: String(attributes.friendly_name ?? id) })),
+    // Read once: the list must not move under the finger.
+    [],
+  );
+  const [dashboards, setDashboards] = useState<Dashboard[] | null>(null);
+  const [newRooms, setNewRooms] = useState<Record<string, { name: string }>>({});
+  const [draft, setDraft] = useState(() =>
+    Object.fromEntries(devices.map(({ id }): [string, string | null] => [id, roomOf(hass, own, id)])),
+  );
+  const [message, setMessage] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const nameOf = (room: string) => hass.areas[room]?.name ?? newRooms[room]?.name ?? "";
+  const nowIn = (room: string | null) => (room === null ? t.notShown : nameOf(room) || t.noRoom);
+  const titleOf = (dashboard: Dashboard) => dashboard.title ?? t.mainDashboard;
+  const readFrom = (dashboard: Dashboard): number => {
+    const found = roomsFrom(dashboard.config, devices.map(({ id }) => id), hass.areas);
+    const count = Object.keys(found.entities).length;
+    setNewRooms((before) => ({ ...before, ...found.rooms }));
+    // What was hidden on purpose stays hidden.
+    setDraft((before) => ({
+      ...before,
+      ...Object.fromEntries(Object.entries(found.entities).filter(([id]) => before[id] !== null)),
+    }));
+    setMessage(count ? t.foundIn(count, titleOf(dashboard)) : t.foundNone(titleOf(dashboard)));
+    return count;
+  };
+
+  useEffect(() => {
+    let gone = false;
+    readDashboards(hass).then((read) => {
+      if (gone) return;
+      setDashboards(read);
+      if (own) return;
+      if (!read.length) setMessage(t.noDashboard);
+      // The first dashboard that knows the rooms makes the proposal.
+      else if (!read.some(readFrom)) setMessage(t.noDashboard);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  const changed = devices.filter(({ id }) => draft[id] !== roomOf(hass, own, id)).length;
+  const attempt = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
+      onClose();
+    } catch {
+      setMessage(t.roomsNotSaved);
+      setBusy(false);
+    }
+  };
+
+  const choices = [...Object.keys(hass.areas), ...Object.keys(newRooms)]
+    .map((id) => ({ id, name: nameOf(id) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = devices
+    .map((device) => ({ ...device, room: draft[device.id] }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const groups = [
+    ...choices.map(({ id, name }) => ({ key: id as string | null, name })),
+    { key: "", name: t.noRoom },
+    { key: null, name: t.notShown },
+  ]
+    .map((group) => ({ ...group, devices: sorted.filter(({ room }) => room === group.key) }))
+    .filter((group) => group.devices.length > 0);
+
+  const secondary = "min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold disabled:opacity-50";
+  return (
+    <Sheet title={t.roomSetup} t={t} onClose={onClose}>
+      <p className="px-1.5 text-[15px]">{t.roomSetupHint}</p>
+      <p role="status" className="mt-3 px-1.5 text-[15px] font-semibold">
+        {message ?? (dashboards ? "" : t.reading)}
+      </p>
+      {dashboards && dashboards.length > 0 && (own || dashboards.length > 1) && (
+        <div className="mt-3 flex flex-col gap-2">
+          {dashboards.map((dashboard) => (
+            <button key={dashboard.path} className={secondary} onClick={() => readFrom(dashboard)}>
+              {t.readFrom(titleOf(dashboard))}
+            </button>
+          ))}
+        </div>
+      )}
+      {groups.map((group) => (
+        <section key={group.key ?? HIDDEN} aria-label={group.name}>
+          <h2 className="mt-5 mb-2 px-1.5 text-base font-semibold">{group.name}</h2>
+          <ul className="flex flex-col gap-2">
+            {group.devices.map(({ id, name, room }) => (
+              <li key={id} className="flex min-h-14 items-center gap-3 rounded-[20px] bg-white/12 py-1.5 pr-1.5 pl-4">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="block text-base font-medium">{name}</span>
+                  {room !== roomOf(hass, own, id) && (
+                    <span className="block text-sm">{t.roomWas(nowIn(roomOf(hass, own, id)))}</span>
+                  )}
+                </span>
+                <select
+                  aria-label={t.roomFor(name)}
+                  value={room ?? HIDDEN}
+                  onChange={({ target: { value } }) =>
+                    setDraft((before) => ({ ...before, [id]: value === HIDDEN ? null : value }))
+                  }
+                  className="h-11 w-36 shrink-0 rounded-2xl bg-[#100f3c]/50 px-3 text-base text-white"
+                >
+                  {choices.map((choice) => (
+                    <option key={choice.id} value={choice.id} className="bg-white text-ink">
+                      {choice.name}
+                    </option>
+                  ))}
+                  <option value="" className="bg-white text-ink">
+                    {t.noRoom}
+                  </option>
+                  <option value={HIDDEN} className="bg-white text-ink">
+                    {t.notShown}
+                  </option>
+                </select>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <div className="sticky bottom-0 mt-5 flex flex-col gap-2">
+        <button
+          disabled={busy || !dashboards || changed === 0}
+          onClick={() => attempt(() => saveRooms(hass, own, draft, newRooms, onKept))}
+          className="min-h-14 w-full rounded-[20px] bg-white text-base font-semibold text-ink shadow-lg disabled:bg-white/60"
+        >
+          {t.saveRooms(changed)}
+        </button>
+      </div>
+      {own?.undo && (
+        <button
+          disabled={busy}
+          className={`mt-2 ${secondary}`}
+          onClick={() => attempt(() => undoRooms(hass, own, onKept))}
+        >
+          {t.undoRooms}
+        </button>
+      )}
+    </Sheet>
+  );
+}

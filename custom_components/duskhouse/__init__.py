@@ -17,17 +17,19 @@ from .const import (
     PANEL_URL_PATH,
     STATIC_URL,
 )
+from .rooms import async_register_commands, rooms_store
 
 DATA_STATIC = f"{DOMAIN}_static_registered"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Serve the app and add it to the sidebar."""
-    # A static path cannot be removed, so it is registered once per run.
+    # Neither can be removed, so they are registered once per run.
     if not hass.data.get(DATA_STATIC):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
+        async_register_commands(hass)
         hass.data[DATA_STATIC] = True
 
     integration = await async_get_integration(hass, DOMAIN)
@@ -52,6 +54,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Remove the app from the sidebar."""
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Forget the rooms together with the integration."""
+    await rooms_store(hass).async_remove()
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:

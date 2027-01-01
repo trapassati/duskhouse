@@ -158,11 +158,11 @@ interface SheetProps {
   t: Strings;
   onCall: (calls: Call[]) => void;
   onClose: () => void;
-  /** Opens a page of Home Assistant; absent for people who cannot change areas. */
-  onAreas?: (area: string) => void;
+  /** Opens the setup of the rooms; absent for people who cannot change it. */
+  onSetup?: () => void;
 }
 
-export function RoomSheet({ room, language, t, onCall, onClose, onAreas }: SheetProps & { room: Room; language: string }) {
+export function RoomSheet({ room, language, t, onCall, onClose, onSetup }: SheetProps & { room: Room; language: string }) {
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
   return (
@@ -179,9 +179,9 @@ export function RoomSheet({ room, language, t, onCall, onClose, onAreas }: Sheet
       </ul>
       {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
       {room.lights.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
-      {onAreas && (!room.id || room.lights.length === 0) && (
-        <button className={secondary} onClick={() => onAreas(room.id)}>
-          {t.openAreas}
+      {onSetup && (!room.id || room.lights.length === 0) && (
+        <button className={secondary} onClick={onSetup}>
+          {t.roomSetup}
         </button>
       )}
     </Sheet>
