@@ -32,7 +32,7 @@ Duskhouse appears in the sidebar. The first time you open it, three short steps 
 
 Under **Settings > Devices & services > Duskhouse**, select **Configure** to change the gates, the weather service and an outdoor temperature sensor. A gate can be a cover, a lock, a button, a switch or a script; without one, no gate is shown. Without a choice, Duskhouse uses the first weather service it finds.
 
-A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. A wall switch that turns on a light appears once you give it a room there. Lights without an area share one card and one window. A light hidden in Home Assistant is hidden here too. The temperature of a room is the sensor chosen in its area, or that of its thermostat.
+A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. A wall switch that turns on a light appears once you give it a room there. Lights without an area share one card and one window. Choose the order of the cards in **More > Order of the rooms**. A light hidden in Home Assistant is hidden here too. The temperature of a room is the sensor chosen in its area, or that of its thermostat.
 
 ## Italiano
 

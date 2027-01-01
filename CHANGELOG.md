@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Rooms can be put in order, under **More > Order of the rooms**: drag them, or take the order of the tabs of your dashboard.
+- On large screens the rooms rest just above the bar, and the house takes the space that was empty.
+
 ## 0.1.0
 
 The first complete version: rooms, lights, climate, ventilation, gates, cameras, a house that follows the weather, and a guided first run.

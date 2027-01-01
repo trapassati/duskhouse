@@ -4,7 +4,7 @@ import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
-import { likelyLights, roomsFrom } from "./dashboard";
+import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome } from "./pretend";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 
@@ -278,6 +278,28 @@ describe("climate", () => {
     expect(stepped(thermostat, 19.3, -1)).toBe(19);
     expect(stepped(thermostat, 30, 1)).toBe(30);
     expect(stepped({ ...thermostat, step: 0.1 }, 19.2, 1)).toBe(19.3);
+  });
+});
+
+describe("the order of the rooms", () => {
+  it("follows the chosen one, then the names, with the roomless last", () => {
+    const own = { entities: {}, order: ["study", "gone", "kitchen"] };
+    expect(roomsOf(pretendHome(), own).map(({ id }) => id)).toEqual(["study", "kitchen", "bathroom", "bedroom", "living", ""]);
+  });
+
+  it("can be that of the tabs", () => {
+    const config = { views: [{ title: "Study" }, { title: "Home" }, { path: "living-room" }, { title: "Study" }] };
+    expect(orderFrom(config, pretendHome().areas)).toEqual(["study", "living"]);
+  });
+
+  it("survives a change of the rooms and its undo", async () => {
+    let own: OwnRooms = { entities: {}, order: ["study"] };
+    const kept = (next: OwnRooms) => (own = next);
+    const hass = pretendHome();
+    await saveRooms(hass, own, { "light.desk": "kitchen" }, {}, kept);
+    expect(own.order).toEqual(["study"]);
+    await undoRooms(hass, own, kept);
+    expect(own.order).toEqual(["study"]);
   });
 });
 

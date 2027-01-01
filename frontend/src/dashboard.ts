@@ -147,6 +147,14 @@ export function roomsFrom(config: unknown, ids: string[], { areas, states }: Pic
   return found;
 }
 
+/** The areas in the order of the tabs that have their name. */
+export function orderFrom(config: unknown, areas: Hass["areas"]): string[] {
+  if (!isObject(config)) return [];
+  const byName = new Map(Object.values(areas).map((area) => [plain(area.name), area.area_id]));
+  const ids = list(config.views).map((view) => isObject(view) && byName.get(plain(viewTitle(view) ?? "")));
+  return [...new Set(ids.filter((id) => typeof id === "string"))];
+}
+
 export interface Dashboard {
   /** Null is the one Home Assistant shows at first. */
   path: string | null;

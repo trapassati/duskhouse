@@ -32,6 +32,8 @@ export interface OwnRooms {
   entities: Record<string, string | null>;
   /** The switches that turn on a light, such as those on the wall. Missing until someone was asked. */
   lights?: string[];
+  /** The areas in the order of their cards; the others follow. */
+  order?: string[];
   /** The areas from before the last change. */
   undo?: {
     entities: Record<string, string | null>;
@@ -95,8 +97,8 @@ export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string)
 }
 
 /**
- * The areas that have lights, climate devices or a temperature, in alphabetical order, so a
- * window of the house always belongs to the same room. The lights without an
+ * The areas that have lights, climate devices or a temperature, in the chosen
+ * order and then by name, so a window of the house always belongs to the same room. The lights without an
  * area come last, in a room with an empty id, so that none goes missing.
  */
 export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
@@ -134,10 +136,14 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null): Room[] {
       climates: climate.map((state) => climateOf(hass, state)),
     };
   };
+  const place = (id: string) => {
+    const index = own?.order?.indexOf(id) ?? -1;
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  };
   return [
     ...Object.keys(hass.areas)
       .map(room)
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      .sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     room(""),
   ].filter(({ id, lights, climates, temperature }) => lights.length > 0 || climates.length > 0 || (id !== "" && temperature !== null));
 }

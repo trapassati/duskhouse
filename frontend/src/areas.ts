@@ -19,6 +19,13 @@ export interface Plan {
   lights: string[];
 }
 
+/** Saves the order of the cards, and nothing else. */
+export async function saveOrder(hass: Hass, own: OwnRooms | null, order: string[]): Promise<OwnRooms> {
+  const next = { ...(own ?? { entities: {} }), order };
+  await keep(hass, next);
+  return next;
+}
+
 /**
  * The fewest changes that put every device in the wanted room. A device with no
  * area takes one as a whole, so that its sensors follow; if it already has one,
@@ -107,6 +114,7 @@ export async function saveRooms(
   const next: OwnRooms = {
     entities: plan.own,
     lights: plan.lights,
+    ...(own?.order && { order: own.order }),
     undo: {
       entities: before(Object.keys(plan.entities), hass.entities),
       devices: before(Object.keys(plan.devices), hass.devices),
@@ -123,7 +131,11 @@ export async function saveRooms(
 export async function undoRooms(hass: Hass, own: OwnRooms, onKept: (own: OwnRooms) => void): Promise<void> {
   if (!own.undo) return;
   await write(hass, own.undo);
-  const next = { entities: own.undo.own, lights: own.undo.lights ?? [] };
+  const next = {
+    entities: own.undo.own,
+    lights: own.undo.lights ?? [],
+    ...(own.order && { order: own.order }),
+  };
   await keep(hass, next);
   onKept(next);
 }

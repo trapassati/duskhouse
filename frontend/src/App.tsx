@@ -11,6 +11,7 @@ import { House } from "./House";
 import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
 import { momentOf, outdoors, type Condition } from "./model";
+import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
 import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
 import { BULB, LightsSheet, roomName, Rooms, RoomSheet } from "./RoomCards";
@@ -44,7 +45,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "setup" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -52,6 +53,10 @@ type Open =
 const GATE = "M3 20V6M21 20V6M3 9h18M3 17h18M7.5 17V9M12 17V9M16.5 17V9";
 const DOOR = "M7 21V4h10v17M4 21h16M10.5 4v17M14 4v17M7 9h10M7 17h10";
 const TUNE = "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
+
+/** The space at the sides of the page. */
+const SIDES =
+  "pr-[calc(var(--right)+16px)] pl-[calc(var(--left)+16px)] @min-[600px]:pr-[calc(var(--right)+32px)] @min-[600px]:pl-[calc(var(--left)+32px)] @min-[900px]:pl-[calc(var(--left)+40px)]";
 
 interface Props {
   hass: Hass;
@@ -175,6 +180,8 @@ export function App({ hass, narrow, config }: Props) {
         inert={open !== null}
         className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain text-shadow-[0_1px_8px_rgb(20_18_74/0.5)]"
       >
+        <div className="page">
+          <div className="stage">
         <div className="scene">
           <Sun condition={condition} celsius={celsius} moment={moment} />
           <House
@@ -185,8 +192,7 @@ export function App({ hass, narrow, config }: Props) {
           />
           <Weather condition={condition} celsius={celsius} moment={moment} />
         </div>
-        <div className="relative pr-[calc(var(--right)+16px)] pb-[calc(var(--bottom)+100px)] pl-[calc(var(--left)+16px)] @min-[600px]:pr-[calc(var(--right)+32px)] @min-[600px]:pl-[calc(var(--left)+32px)] @min-[900px]:pl-[calc(var(--left)+40px)]">
-          <div className="hero">
+          <div className={`hero ${SIDES}`}>
             <div className="flex items-center gap-3">
               {(narrow || hass.dockedSidebar === "always_hidden") && (
                 <button aria-label={t.menu} onClick={toggleMenu} className={round}>
@@ -227,7 +233,8 @@ export function App({ hass, narrow, config }: Props) {
               )}
             </div>
           </div>
-          <div className="columns">
+          </div>
+          <div className={`columns ${SIDES} pb-[calc(var(--bottom)+100px)]`}>
             {own === undefined ? <div /> : <Rooms rooms={rooms} t={t} language={hass.language} onCall={call} onOpen={openRoom} />}
             {cameras.length > 0 && <Cameras cameras={cameras} t={t} onOpen={openCamera} />}
           </div>
@@ -243,10 +250,14 @@ export function App({ hass, narrow, config }: Props) {
           onClose={close}
           onOptions={hass.user?.is_admin ? openOptions : undefined}
           onRooms={openSetup}
+          onOrder={hass.user?.is_admin && rooms.length > 1 ? () => setOpen({ panel: "order" }) : undefined}
           onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
         />
       )}
       {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} gates={gates.map(({ id }) => id)} t={t} onKept={setOwn} onClose={close} />}
+      {open?.panel === "order" && (
+        <RoomOrder hass={hass} own={own ?? null} rooms={rooms} t={t} onKept={setOwn} onClose={close} />
+      )}
       {open?.panel === "guide" && (
         <FirstRun
           hass={hass}

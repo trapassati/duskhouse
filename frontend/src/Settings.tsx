@@ -13,10 +13,11 @@ interface Props {
   /** Opens the options of the integration; absent for people who cannot change them. */
   onOptions?: () => void;
   onRooms?: () => void;
+  onOrder?: () => void;
   onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms, onGuide }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms, onOrder, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
@@ -29,6 +30,14 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onRooms,
             className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
           >
             {t.roomSetup}
+          </button>
+        )}
+        {onOrder && (
+          <button
+            onClick={onOrder}
+            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
+          >
+            {t.roomOrder}
           </button>
         )}
         {onOptions && (

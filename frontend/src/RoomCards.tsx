@@ -23,7 +23,7 @@ const GUESSES: [RegExp, string][] = [
   [/laundry|utility|lavander/i, "M5 3h14v18H5zM12 9a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9zM8 6h.01M11 6h.01"],
 ];
 
-function RoomIcon({ room }: { room: Room }) {
+export function RoomIcon({ room }: { room: Room }) {
   // Home Assistant draws the icons chosen there.
   if (room.icon && customElements.get("ha-icon"))
     return createElement("ha-icon", { icon: room.icon, style: { "--mdc-icon-size": "22px", display: "flex" } });

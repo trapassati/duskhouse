@@ -43,7 +43,7 @@ export const House = memo(function House({ moment, glows, snow, smoke }: Props) 
   const [light, dark] = WALLS[moment];
   return (
     <div className="house" aria-hidden="true">
-      <svg viewBox="0 0 600 400">
+      <svg viewBox="0 0 600 400" preserveAspectRatio="xMaxYMax">
         <radialGradient id="puff">
           <stop offset="0.3" stopColor="#E6ECFF" />
           <stop offset="1" stopColor="#E6ECFF" stopOpacity="0" />
@@ -60,7 +60,7 @@ export const House = memo(function House({ moment, glows, snow, smoke }: Props) 
             />
           ))}
       </svg>
-      <svg viewBox="0 0 600 400">
+      <svg viewBox="0 0 600 400" preserveAspectRatio="xMaxYMax">
         <defs>
           <Smear id="smear" />
           <linearGradient id="walls" gradientUnits="userSpaceOnUse" x1="0" y1="70" x2="0" y2="372">
@@ -81,7 +81,7 @@ export const House = memo(function House({ moment, glows, snow, smoke }: Props) 
           <path d="M10 356H596V372H10Z" />
         </g>
       </svg>
-      <svg viewBox="0 0 600 400" style={{ opacity: snow ? 0.92 : 0, transition: "opacity 1.4s" }}>
+      <svg viewBox="0 0 600 400" preserveAspectRatio="xMaxYMax" style={{ opacity: snow ? 0.92 : 0, transition: "opacity 1.4s" }}>
         <defs>
           <Smear id="smear-snow" />
         </defs>
@@ -94,7 +94,7 @@ export const House = memo(function House({ moment, glows, snow, smoke }: Props) 
           <path d="M6 366C80 346 150 358 230 352C330 360 470 346 598 364V374H6Z" />
         </g>
       </svg>
-      <svg viewBox="0 0 600 400">
+      <svg viewBox="0 0 600 400" preserveAspectRatio="xMaxYMax">
         <defs>
           <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
             <feGaussianBlur stdDeviation="15" />
