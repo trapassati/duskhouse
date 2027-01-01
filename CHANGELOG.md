@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+Music, and a new house.
+
+- Players are in their rooms, and together under **More > Music**: what plays, play and pause, tracks, volume, source, and the media browser of Home Assistant. Each shows only what it can do.
+- What plays at home is above the rooms, with pause at hand.
+- **Leaving home** also turns off the players. Change it under **More > Quick scenes**.
+- A new house with crisp lines, real windows and a garden, in the light of the hour and under the snow.
+
 ## 0.4.0
 
 Quick scenes.

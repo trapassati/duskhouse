@@ -100,6 +100,25 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   sensor("sensor.motion_battery", "64", "battery", "Motion sensor", "study");
   sensor("binary_sensor.window", "off", "window", "Kitchen window", "kitchen");
   sensor("binary_sensor.leak", "off", "moisture", "Sink", "kitchen");
+  const cover = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100v100H0z" fill="#F0A37E"/><circle cx="62" cy="40" r="24" fill="#FFE3C2"/><path d="M0 74q30-20 55-6t45-8v40H0z" fill="#8A4F9E"/></svg>')}`;
+  add(
+    "media_player.stereo",
+    "playing",
+    {
+      friendly_name: "Stereo",
+      supported_features: 1 | 4 | 8 | 16 | 32 | 128 | 256 | 2048 | 16384 | 131072,
+      media_title: "Evening walk",
+      media_artist: "The Porch Lights",
+      entity_picture: cover,
+      volume_level: 0.35,
+      is_volume_muted: false,
+      source: "Radio",
+      source_list: ["Radio", "HDMI 1", "HDMI 2"],
+    },
+    { area_id: "living" },
+  );
+  add("media_player.tv", "off", { friendly_name: "TV", supported_features: 128 | 256 | 1024 }, { area_id: "bedroom" });
+  add("media_player.gone", "unavailable", { friendly_name: "Old speaker", supported_features: 0 });
   add("scene.film", "unknown", { friendly_name: "Film" });
   add("lock.intercom", "locked", { supported_features: 0 }, { area_id: "living" });
   add("cover.gate", "closed", { supported_features: 11 });
@@ -196,6 +215,13 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
         const before = hass.states[id];
         const state = domain === "button" ? "good" : String(hvac_mode ?? before.state);
         hass.states = { ...hass.states, [id]: { ...before, state, attributes: { ...before.attributes, ...attributes } } };
+        onChange?.(hass);
+      }
+      if (domain === "media_player") {
+        const id = target!.entity_id[0];
+        const before = hass.states[id];
+        const to: Record<string, string> = { turn_on: "on", turn_off: "off", media_play: "playing", media_pause: "paused" };
+        hass.states = { ...hass.states, [id]: { ...before, state: to[service] ?? before.state, attributes: { ...before.attributes, ...data } } };
         onChange?.(hass);
       }
       if (domain !== "light") return;

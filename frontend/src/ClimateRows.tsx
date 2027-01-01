@@ -26,7 +26,7 @@ const PATIENCE = 12_000;
 const PAUSE = 800;
 
 /** Shows what was asked until the device says something new. */
-function useWanted<T>(value: T): [T, (wanted: T) => void] {
+export function useWanted<T>(value: T): [T, (wanted: T) => void] {
   const [wanted, setWanted] = useState<{ value: T } | null>(null);
   useEffect(() => setWanted(null), [value]);
   useEffect(() => {

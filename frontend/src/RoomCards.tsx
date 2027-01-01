@@ -5,6 +5,7 @@ import { ClimateRows, Fan, PanelLinks } from "./ClimateRows";
 import { Dimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
+import { NOTE, PlayerCard } from "./PlayerViews";
 import { colorCall, colorOf, swatchesFor, type Call, type Light, type Room } from "./rooms";
 import { Sheet } from "./Sheet";
 
@@ -86,6 +87,7 @@ export const Rooms = memo(function Rooms({ rooms, alerts, onAlerts, t, language,
               <span className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-[17px] font-medium">{name}</span>
                 <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
+                  {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
                   {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
                   {level > 0 && dims ? `${level}%` : ""}
                 </span>
@@ -217,9 +219,16 @@ export function RoomSheet({ room, language, t, onCall, onClose, onSetup, onVisit
           <PanelLinks climates={room.climates} t={t} onVisit={onVisit} />
         </div>
       )}
+      {room.players.length > 0 && (
+        <div className="mt-5 flex flex-col gap-2.5 first:mt-0">
+          {room.players.map((player) => (
+            <PlayerCard key={player.id} player={player} t={t} onCall={onCall} onVisit={onVisit} />
+          ))}
+        </div>
+      )}
       {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
-      {room.lights.length === 0 && room.climates.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
-      {onSetup && (!room.id || room.lights.length + room.climates.length === 0) && (
+      {room.lights.length + room.climates.length + room.players.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
+      {onSetup && (!room.id || room.lights.length + room.climates.length + room.players.length === 0) && (
         <button className={secondary} onClick={onSetup}>
           {t.roomSetup}
         </button>

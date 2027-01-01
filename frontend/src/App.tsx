@@ -15,6 +15,7 @@ import { House } from "./House";
 import { stringsFor } from "./i18n";
 import { Icon } from "./Icon";
 import { momentOf, outdoors, type Condition } from "./model";
+import { MusicSheet, NowPlaying } from "./PlayerViews";
 import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
 import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
@@ -51,7 +52,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "music" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -141,6 +142,7 @@ export function App({ hass, narrow, config }: Props) {
   }, []);
   const openRoom = useCallback((id: string) => show({ panel: "room", id }), []);
   const openAlerts = useCallback(() => show({ panel: "alerts" }), []);
+  const openMusic = useCallback(() => show({ panel: "music" }), []);
   const openCamera = useCallback((id: string) => show({ panel: "camera", id }), []);
   const close = () => {
     if (open?.panel === "guide" && !own) {
@@ -178,11 +180,11 @@ export function App({ hass, narrow, config }: Props) {
       const ok = await send([{ service: "turn_on", data: {}, ids: [scene.id] }]);
       return setNotice({ text: (ok ? t.sceneStarted : t.sceneFailed)(scene.name) });
     }
-    const { calls, undo, lightsOff, lightsOn, climates } = planScene(scenes ?? {}, scene, rooms);
+    const { calls, undo, lightsOff, lightsOn, climates, players } = planScene(scenes ?? {}, scene, rooms);
     const name = t.scene[scene];
     const ok = await send(calls);
     setNotice({
-      text: ok ? t.sceneDone(name, lightsOff, lightsOn, climates) : t.sceneFailed(name),
+      text: ok ? t.sceneDone(name, lightsOff, lightsOn, climates, players) : t.sceneFailed(name),
       onUndo: undo.length
         ? async () => {
             setNotice(null);
@@ -320,6 +322,7 @@ export function App({ hass, narrow, config }: Props) {
             ) : (
               <div>
                 <SceneButtons kinds={sceneKinds} others={otherScenes} t={t} onScene={runScene} />
+                <NowPlaying rooms={rooms} t={t} onCall={call} onOpen={openMusic} />
                 <Rooms rooms={rooms} alerts={alerts} onAlerts={openAlerts} t={t} language={hass.language} onCall={call} onOpen={openRoom} />
               </div>
             )}
@@ -338,6 +341,7 @@ export function App({ hass, narrow, config }: Props) {
           onOptions={hass.user?.is_admin ? openOptions : undefined}
           onAlerts={() => setOpen({ panel: "alerts" })}
           onRooms={openSetup}
+          onMusic={rooms.some(({ players }) => players.length > 0) ? () => setOpen({ panel: "music" }) : undefined}
           onScenes={hass.user?.is_admin && scenes ? () => setOpen({ panel: "scenes" }) : undefined}
           onOrder={hass.user?.is_admin && rooms.length > 1 ? () => setOpen({ panel: "order" }) : undefined}
           onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
@@ -383,6 +387,7 @@ export function App({ hass, narrow, config }: Props) {
           onClose={close}
         />
       )}
+      {open?.panel === "music" && <MusicSheet rooms={rooms} t={t} onCall={call} onVisit={visit} onClose={close} />}
       {open?.panel === "scenes" && scenes && (
         <SceneSetup
           config={scenes}

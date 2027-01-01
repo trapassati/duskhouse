@@ -1,9 +1,12 @@
 import type { Climate } from "./climate";
+import { playerCall, type Player } from "./players";
 import type { Call, Light, Room } from "./rooms";
 import type { Hass } from "./types";
 
 export const SCENES = ["night", "away", "home"] as const;
 export type SceneKind = (typeof SCENES)[number];
+
+export type Device = Light | Climate | Player;
 
 /** What a scene does with a device: a climate device can also go to a mode. */
 export type Want = "leave" | "on" | "off" | `mode:${string}`;
@@ -35,10 +38,12 @@ const MODES: Record<SceneKind, string[]> = {
 export const modesOf = (climate: Climate) =>
   climate.kind === "ventilation" ? { now: climate.mode, all: climate.modes } : { now: climate.preset, all: climate.presets };
 
-const isLight = (device: Light | Climate): device is Light => "dims" in device;
+const isLight = (device: Device): device is Light => "dims" in device;
 
-export function defaultWant(kind: SceneKind, device: Light | Climate): Want {
+export function defaultWant(kind: SceneKind, device: Device): Want {
   if (isLight(device)) return kind === "home" ? "leave" : "off";
+  // Music stops when nobody is there; at night someone may fall asleep with it.
+  if (device.kind === "player") return kind === "away" && device.can.turnOff ? "off" : "leave";
   const { all } = modesOf(device);
   for (const mode of MODES[kind]) {
     const found = all.find(({ id }) => id.toLowerCase() === mode);
@@ -47,11 +52,11 @@ export function defaultWant(kind: SceneKind, device: Light | Climate): Want {
   return "leave";
 }
 
-export function wantOf(config: SceneConfig, kind: SceneKind, device: Light | Climate): Want {
+export function wantOf(config: SceneConfig, kind: SceneKind, device: Device): Want {
   return (config.wants?.[kind]?.[device.id] as Want | undefined) ?? defaultWant(kind, device);
 }
 
-const devicesOf = (rooms: Room[]): (Light | Climate)[] => rooms.flatMap(({ lights, climates }) => [...lights, ...climates]);
+const devicesOf = (rooms: Room[]): (Device)[] => rooms.flatMap(({ lights, climates, players }) => [...lights, ...climates, ...players]);
 
 /** The scenes to show: those that are not hidden and have something to do. */
 export const shownScenes = (config: SceneConfig, rooms: Room[]): SceneKind[] =>
@@ -66,6 +71,7 @@ export interface ScenePlan {
   lightsOff: number;
   lightsOn: number;
   climates: number;
+  players: number;
 }
 
 /**
@@ -78,12 +84,20 @@ export function planScene(config: SceneConfig, kind: SceneKind, rooms: Room[]): 
   const calls: Call[] = [];
   const undo: Call[] = [];
   let climates = 0;
+  let players = 0;
   for (const device of devicesOf(rooms)) {
     const want = wantOf(config, kind, device);
     if (want === "leave" || !device.available) continue;
     if (isLight(device)) {
       if (want === "off" && device.on) off.push(device);
       if (want === "on" && !device.on) on.push(device);
+      continue;
+    }
+    if (device.kind === "player") {
+      if (want !== "off" || !device.on || !device.can.turnOff) continue;
+      players += 1;
+      calls.push(playerCall(device.id, "turn_off"));
+      if (device.can.turnOn) undo.push(playerCall(device.id, "turn_on"));
       continue;
     }
     if (!device.on || !want.startsWith("mode:")) continue;
@@ -110,7 +124,7 @@ export function planScene(config: SceneConfig, kind: SceneKind, rooms: Room[]): 
   if (plain.length) undo.unshift({ service: "turn_on", data: {}, ids: ids(plain) });
   for (const light of off.filter(({ dims }) => dims))
     undo.unshift({ service: "turn_on", data: { brightness_pct: light.level }, ids: [light.id] });
-  return { calls, undo, lightsOff: off.length, lightsOn: on.length, climates };
+  return { calls, undo, lightsOff: off.length, lightsOn: on.length, climates, players };
 }
 
 /** The scenes and scripts of Home Assistant, by name. */

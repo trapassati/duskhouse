@@ -1,10 +1,9 @@
 import { memo, useRef, useState } from "react";
-import type { Climate } from "./climate";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { roomName } from "./RoomCards";
-import type { Light, Room } from "./rooms";
-import { defaultWant, modesOf, SCENES, wantOf, type SceneConfig, type SceneKind } from "./scenes";
+import type { Room } from "./rooms";
+import { defaultWant, modesOf, SCENES, wantOf, type Device, type SceneConfig, type SceneKind } from "./scenes";
 import { Sheet } from "./Sheet";
 
 const ICONS: Record<SceneKind, string> = {
@@ -101,13 +100,13 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
   );
 
   if (kind) {
-    const choose = (device: Light | Climate, want: string) => {
+    const choose = (device: Device, want: string) => {
       const wants = { ...config.wants?.[kind] };
       if (want === defaultWant(kind, device)) delete wants[device.id];
       else wants[device.id] = want;
       save({ ...config, wants: { ...config.wants, [kind]: wants } });
     };
-    const row = (device: Light | Climate) => {
+    const row = (device: Device) => {
       const want = wantOf(config, kind, device);
       const choices =
         "dims" in device
@@ -116,7 +115,9 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
               ["off", t.sceneOff],
               ["on", t.sceneOn],
             ]
-          : [
+          : device.kind === "player"
+            ? [["leave", t.sceneLeave], ...(device.can.turnOff ? [["off", t.sceneOff]] : [])]
+            : [
               ["leave", t.sceneLeave],
               ...modesOf(device).all.map(({ id, name }) => [
                 `mode:${id}`,
@@ -146,7 +147,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
         {failure}
         <p className="px-1.5 text-[15px]">{t.sceneHint}</p>
         {rooms.map((room) => {
-          const rows = [...room.lights, ...room.climates].map(row).filter(Boolean);
+          const rows = [...room.lights, ...room.climates, ...room.players].map(row).filter(Boolean);
           return (
             rows.length > 0 && (
               <section key={room.id}>

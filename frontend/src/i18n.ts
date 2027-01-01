@@ -115,14 +115,26 @@ const en = {
   options: "Choose gates and weather",
   menu: "Home Assistant menu",
   settings: "Settings",
+  music: "Music",
+  openMusic: "Open all the players",
+  placeAndOthers: (place: string, n: number) => `${place} and ${n} more`,
+  playerDo: { media_play: "Play", media_pause: "Pause", media_stop: "Stop" },
+  previousTrack: "Previous track",
+  nextTrack: "Next track",
+  volumeOf: (name: string) => `Volume, ${name}`,
+  mute: (name: string) => `Mute ${name}`,
+  source: "Source",
+  noSource: "None",
+  browseMedia: "Choose what to play",
   scenes: "Quick scenes",
   scene: { night: "Night", away: "Leaving home", home: "Back home" } satisfies Record<SceneKind, string>,
-  sceneDone: (name: string, off: number, on: number, climates: number) => {
+  sceneDone: (name: string, off: number, on: number, climates: number, players: number) => {
     const lights = (n: number) => (n === 1 ? "1 light" : `${n} lights`);
     const parts = [
       off && `${lights(off)} turned off`,
       on && `${lights(on)} turned on`,
       climates && (climates === 1 ? "1 climate device set" : `${climates} climate devices set`),
+      players && (players === 1 ? "1 player turned off" : `${players} players turned off`),
     ].filter(Boolean);
     return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: nothing to change`;
   },
@@ -343,13 +355,25 @@ const it: Strings = {
   options: "Scegli cancelli e meteo",
   menu: "Menu di Home Assistant",
   settings: "Impostazioni",
+  music: "Musica",
+  openMusic: "Apri tutti i lettori",
+  placeAndOthers: (place, n) => `${place} e ${n === 1 ? "un altro" : `altri ${n}`}`,
+  playerDo: { media_play: "Riproduci", media_pause: "Pausa", media_stop: "Ferma" },
+  previousTrack: "Brano precedente",
+  nextTrack: "Brano successivo",
+  volumeOf: (name) => `Volume, ${name}`,
+  mute: (name) => `Silenzia ${name}`,
+  source: "Sorgente",
+  noSource: "Nessuna",
+  browseMedia: "Scegli che cosa ascoltare",
   scenes: "Scene rapide",
   scene: { night: "Notte", away: "Esco di casa", home: "Sono a casa" },
-  sceneDone: (name, off, on, climates) => {
+  sceneDone: (name, off, on, climates, players) => {
     const parts = [
       off && (off === 1 ? "1 luce spenta" : `${off} luci spente`),
       on && (on === 1 ? "1 luce accesa" : `${on} luci accese`),
       climates && (climates === 1 ? "1 dispositivo del clima impostato" : `${climates} dispositivi del clima impostati`),
+      players && (players === 1 ? "1 lettore spento" : `${players} lettori spenti`),
     ].filter(Boolean);
     return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: niente da cambiare`;
   },

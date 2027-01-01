@@ -8,6 +8,7 @@ import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
+import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { planScene, shownScenes, wantOf, type SceneConfig } from "./scenes";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
 
@@ -284,6 +285,45 @@ describe("climate", () => {
   });
 });
 
+describe("players", () => {
+  it("puts players in their rooms, without those that are gone and have none", () => {
+    const rooms = roomsOf(pretendHome());
+    expect(rooms.flatMap(({ id, players }) => players.map((player) => `${id} ${player.id}`))).toEqual([
+      "bedroom media_player.tv",
+      "living media_player.stereo",
+    ]);
+  });
+
+  it("offers only what a player can do", () => {
+    const hass = pretendHome();
+    const player = (state: string, supported_features: number, attributes = {}) =>
+      playerOf(hass, { entity_id: "media_player.x", state, attributes: { supported_features, ...attributes } });
+    // A receiver on a source that is not music: nothing to play or pause.
+    const receiver = player("on", 200588, { source: "AV1", volume_level: 0.6237 });
+    expect(receiver).toMatchObject({ on: true, playing: false, volume: 62, can: { turnOff: true, volume: true, pause: false } });
+    expect([mainAction(receiver), nowOn(receiver)]).toEqual([null, "AV1"]);
+    expect(mainAction(player("playing", 1 | 16384))).toBe("media_pause");
+    expect(mainAction(player("playing", 4096))).toBe("media_stop");
+    expect(mainAction(player("paused", 1 | 16384))).toBe("media_play");
+    expect(player("off", 0, { media_title: "Old" }).title).toBeNull();
+  });
+
+  it("names what plays before what is only on", () => {
+    const all = roomsOf(pretendHome()).flatMap(({ players }) => players);
+    const on = { ...all[0], on: true, source: "HDMI 1" };
+    expect(inUse([on, all[1]]).map(({ name }) => name)).toEqual(["Stereo", "TV"]);
+    expect(inUse([{ ...on, source: null }])).toEqual([]);
+  });
+
+  it("turns players off when leaving, not at night", () => {
+    const rooms = roomsOf(pretendHome());
+    expect(planScene({}, "night", rooms).players).toBe(0);
+    const { players, undo } = planScene({}, "away", rooms);
+    expect(players).toBe(1);
+    expect(undo).toContainEqual({ service: "turn_on", data: {}, ids: ["media_player.stereo"] });
+  });
+});
+
 describe("quick scenes", () => {
   const rooms = (change?: (hass: ReturnType<typeof pretendHome>) => void) => {
     const hass = pretendHome();
@@ -295,7 +335,7 @@ describe("quick scenes", () => {
     const plan = planScene({}, "away", rooms());
     expect(plan).toMatchObject({ lightsOff: 4, lightsOn: 0, climates: 3 });
     expect(plan.calls[0]).toMatchObject({ service: "turn_off" });
-    expect(plan.calls.slice(1).map(({ ids, data }) => [ids[0], data.preset_mode]).sort()).toEqual([
+    expect(plan.calls.filter(({ domain }) => domain === "climate").map(({ ids, data }) => [ids[0], data.preset_mode]).sort()).toEqual([
       ["climate.air", "AwayHome"],
       ["climate.bathroom", "away"],
       ["climate.bedroom", "away"],
