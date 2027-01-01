@@ -1,0 +1,59 @@
+"""Duskhouse, a dashboard for Home Assistant."""
+
+from __future__ import annotations
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
+
+from .const import (
+    DOMAIN,
+    FRONTEND_DIR,
+    PANEL_COMPONENT,
+    PANEL_ICON,
+    PANEL_TITLE,
+    PANEL_URL_PATH,
+    STATIC_URL,
+)
+
+DATA_STATIC = f"{DOMAIN}_static_registered"
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Serve the app and add it to the sidebar."""
+    # A static path cannot be removed, so it is registered once per run.
+    if not hass.data.get(DATA_STATIC):
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
+        )
+        hass.data[DATA_STATIC] = True
+
+    integration = await async_get_integration(hass, DOMAIN)
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_COMPONENT,
+        sidebar_title=PANEL_TITLE,
+        sidebar_icon=PANEL_ICON,
+        # The version makes browsers fetch the new file after an update.
+        module_url=f"{STATIC_URL}/duskhouse-panel.js?v={integration.version}",
+        config=dict(entry.options),
+        require_admin=False,
+        # The app draws behind the notch and keeps its own content clear of it.
+        handle_safe_area=True,
+    )
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Remove the app from the sidebar."""
+    frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload, so that the panel gets the new options."""
+    await hass.config_entries.async_reload(entry.entry_id)

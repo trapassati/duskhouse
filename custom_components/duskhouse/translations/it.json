@@ -1,0 +1,29 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aggiungi Duskhouse",
+        "description": "Duskhouse trova da solo stanze e luci e compare nel menu laterale. Non c'è nulla da compilare."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Duskhouse è già configurato."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meteo intorno alla casa",
+        "description": "Lascia vuoto un campo per far scegliere a Duskhouse.",
+        "data": {
+          "weather": "Servizio meteo",
+          "outdoor_temperature": "Sensore di temperatura esterna"
+        },
+        "data_description": {
+          "weather": "Decide pioggia, neve, nebbia e gli altri effetti.",
+          "outdoor_temperature": "Per esempio una stazione meteo in giardino. Se il sensore non risponde si usa il servizio meteo."
+        }
+      }
+    }
+  }
+}

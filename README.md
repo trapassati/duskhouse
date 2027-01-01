@@ -1,2 +1,55 @@
-# duskhouse
-A modern dashboard for Home Assistant that lights up with your home
+<p align="center"><img src="custom_components/duskhouse/brand/icon.png" alt="" width="96" height="96"></p>
+
+<h1 align="center">Duskhouse</h1>
+
+<p align="center">A dashboard for Home Assistant that lights up with your home.</p>
+
+<p align="center"><img src="docs/images/desktop.jpg" alt="A blurred house at dusk with lit windows, under a cloudy sky, with the greeting and the outdoor temperature" width="76%"> <img src="docs/images/phone.jpg" alt="The same house on a phone, in the rain" width="21.9%"></p>
+
+> [!WARNING]
+> This is an early technical preview. It shows the house, the weather and the home page button. Rooms, lights, cameras, gates and climate controls come next.
+
+## What it does today
+
+- The windows of the house light up with the lights of your rooms, in their colour and brightness.
+- Rain, snow, storms, fog, wind, sun and clouds follow your weather service. The chimney smokes when it is cold.
+- One button makes Duskhouse the page that Home Assistant opens, on the computer and in the Companion app.
+- It finds rooms and lights by itself. Nothing leaves your Home Assistant.
+
+## Install
+
+You need Home Assistant 2026.11 or newer.
+
+1. Go to **Settings > Marketplace**, select **Add from link** and enter `trapassati/duskhouse`.
+2. Open **Duskhouse**, install it and restart Home Assistant if it asks.
+3. Go to **Settings > Devices & services > Add integration**, search for **Duskhouse** and confirm.
+
+Duskhouse appears in the sidebar. Open its settings, at the top right, to use it as home page.
+
+## Options
+
+Under **Settings > Devices & services > Duskhouse**, select **Configure** to choose the weather service and an outdoor temperature sensor. Without a choice, Duskhouse uses the first weather service it finds.
+
+A light belongs to the room of its area. Lights without an area share one window.
+
+## Italiano
+
+Duskhouse è una dashboard per Home Assistant in cui le finestre della casa si accendono con le luci delle stanze e il meteo si vede intorno. Si installa da **Impostazioni > Marketplace > Aggiungi da link** con `trapassati/duskhouse`, poi si aggiunge da **Dispositivi e servizi**. L'interfaccia è in italiano se lo è il tuo profilo.
+
+## Development
+
+```sh
+cd frontend
+npm install
+npm run dev     # opens a pretend home, no Home Assistant needed
+npm test
+npm run build   # writes the bundle into custom_components/duskhouse/frontend
+```
+
+The pretend home takes `?weather=snowy&temperature=-1&sun=-30&lang=it` in its address. The built bundle is committed, because the Marketplace installs the repository as it is.
+
+## Credits
+
+Inspired by [Home Assistant Mobile First](https://github.com/Clooos/Home-Assistant-Mobile-First) by Clooos. No code is shared. The typeface is [Figtree](https://github.com/erikdkennedy/figtree), under the SIL Open Font License.
+
+[MIT license](LICENSE)
