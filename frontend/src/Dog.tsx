@@ -138,7 +138,7 @@ export const Dog = memo(function Dog({ moment, stays }: Props) {
       <g transform="translate(20 44) scale(0.88)">
         <path d="M82 324H124V368H82Z" fill={wood.wall} />
         <path d="M82 339H122M82 353.5H122" stroke={wood.edge} strokeOpacity="0.35" strokeWidth="1.5" />
-        <path d="M122 368V325L145 303L168 325V368Z" fill={wood.front} />
+        <path d="M122 368V310L136 299.5H145L168 325V368Z" fill={wood.front} />
         <path d="M131 368V337Q131 324 144 324Q157 324 157 337V368Z" fill="#0A0E36" />
         <path d="M73 327L97 298H145L120 327Q119 329 116 329H75Q72 329 73 327Z" fill={wood.roof} />
         <path d="M145 300.5L170 326.5" stroke={wood.roof} strokeWidth="6" strokeLinecap="round" />
