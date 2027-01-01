@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.8
+
+- Fixed: a device that already had a room could not be moved to another one when its entity has no name of its own, as with Tasmota switches.
+
 ## 0.0.7
 
 - A device that is in more tabs of a dashboard goes to the room that has its name, instead of the first one. Tabs with only an icon are read too.

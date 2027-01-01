@@ -109,7 +109,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
       if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
       if (message.type === "duskhouse/gates/save") return null as T;
       if (message.type === "duskhouse/rooms/save") return (stored.rooms = message.config) as T;
-      if (message.type === "config/entity_registry/list") return Object.values(hass.entities) as never;
+      if (message.type === "config/entity_registry/list") return Object.values(hass.entities).map((entry) => ({ original_name: "Light", ...entry })) as never;
       if (message.type === "config/area_registry/create") {
         const area_id = String(message.name).toLowerCase();
         hass.areas = { ...hass.areas, [area_id]: { area_id, name: String(message.name) } };

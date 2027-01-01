@@ -181,6 +181,18 @@ describe("writing the areas", () => {
     expect(apart).toMatchObject({ devices: {}, entities: {}, own: { "climate.unit": "study" } });
   });
 
+  it("moves a nameless entity that already has an area through its device", async () => {
+    const hass = pretendHome();
+    hass.devices.relay = { area_id: "kitchen" };
+    hass.states["switch.relay"] = { entity_id: "switch.relay", state: "on", attributes: {} };
+    // As the registry lists it: no name, and nothing that says why.
+    hass.entities["switch.relay"] = { entity_id: "switch.relay", device_id: "relay", original_name: null } as never;
+    const own = { entities: {}, lights: ["switch.relay"] };
+    await saveRooms(hass, own, { "switch.relay": "study" }, {}, () => undefined);
+    expect(hass.devices.relay.area_id).toBe("study");
+    expect(hass.entities["switch.relay"].area_id).toBeUndefined();
+  });
+
   it("creates the missing room and puts everything back", async () => {
     const hass = pretendHome();
     const before = roomsOf(hass);

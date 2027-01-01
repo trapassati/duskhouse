@@ -93,9 +93,9 @@ export async function saveRooms(
     created[room] = area_id;
   }
   const entries = await hass.callWS<
-    { entity_id: string; has_entity_name?: boolean; name?: string | null; original_name?: string | null }[]
+    { entity_id: string; device_id?: string | null; name?: string | null; original_name?: string | null }[]
   >({ type: "config/entity_registry/list" });
-  const nameless = entries.filter((entry) => entry.has_entity_name && !entry.name && !entry.original_name);
+  const nameless = entries.filter((entry) => entry.device_id && !(entry.name ?? entry.original_name));
   const plan = planFor(
     hass,
     own,
