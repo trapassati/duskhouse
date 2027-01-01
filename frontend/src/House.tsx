@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Dog } from "./Dog";
 import { windowGlows, type Glow, type Moment } from "./model";
 
 interface Tones {
@@ -95,10 +96,12 @@ interface Props {
   glows: Glow[];
   snow: boolean;
   smoke: boolean;
+  /** Undefined without a dog, and otherwise whether it stays in its kennel. */
+  dog?: "walks" | "stays";
 }
 
 /** The house in layers, so that the smoke moves and the windows change without drawing the rest again. */
-export const House = memo(function House({ moment, glows, snow, smoke }: Props) {
+export const House = memo(function House({ moment, glows, snow, smoke, dog }: Props) {
   const tones = TONES[moment];
   return (
     <div className="house" aria-hidden="true">
@@ -194,6 +197,7 @@ export const House = memo(function House({ moment, glows, snow, smoke }: Props) 
           ))}
         </g>
       </svg>
+      {dog && <Dog moment={moment} stays={dog === "stays"} />}
       <svg
         viewBox="0 0 600 400"
         preserveAspectRatio="xMaxYMax"

@@ -149,6 +149,7 @@ export function App({ hass, narrow, config }: Props) {
     ...(rooms.some(({ players }) => players.length > 0) ? (["music"] as const) : []),
     ...(present.cameras ? (["cameras"] as const) : []),
     ...(weather.condition || weather.celsius !== null ? (["effects"] as const) : []),
+    "dog",
   ];
   const setHome = (next: HomePrefs) => {
     setPrefs((before) => ({ ...before, home: next }));
@@ -303,6 +304,7 @@ export function App({ hass, narrow, config }: Props) {
             moment={moment}
             glows={useSteady(glowsOf(rooms))}
             snow={condition === "snow"}
+            dog={shows("dog") ? (condition === "rain" || condition === "storm" || condition === "snow" ? "stays" : "walks") : undefined}
             smoke={celsius !== null && celsius < 12}
           />
           <Weather condition={condition} celsius={celsius} moment={moment} />

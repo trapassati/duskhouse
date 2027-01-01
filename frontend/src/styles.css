@@ -136,6 +136,17 @@ summary:focus-visible {
   20% { opacity: 0.5; }
   to { transform: translate(70px, -120px) scale(3); opacity: 0; }
 }
+@keyframes step { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-1.1px); } }
+@keyframes wag { from { transform: rotate(-16deg); } to { transform: rotate(20deg); } }
+@keyframes nod { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+/* The dog moves only while it walks; in its kennel it is a still picture. */
+.dog .head { transform-origin: 46px 18px; }
+.walks .leg { animation: step 0.3s ease-in-out infinite alternate; }
+.walks .body { animation: bob 0.15s ease-in-out infinite alternate; }
+.walks .head { animation: nod 0.6s ease-in-out infinite alternate; }
+.walks .tail { animation: wag 0.3s ease-in-out infinite alternate; }
+.wags .tail { animation: wag 0.16s ease-in-out 22 alternate; }
 @keyframes shimmer { from { opacity: 0.55; } to { transform: translateY(-10px) scaleX(1.05); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
