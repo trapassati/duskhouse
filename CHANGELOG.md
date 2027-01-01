@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+Charts, windows and doors in the rooms.
+
+- Each room shows how its temperature, humidity and CO₂ went in the last 24 hours or 7 days, where a sensor or a thermostat measures them. Touch a chart to read a moment.
+- Windows and doors with a sensor are in their rooms, open or closed, and the card of a room shows when one is open. Give them a room in Home Assistant or under **More > Rooms and devices**.
+- Closing a section of **More** leads back to **More**.
+- A room without a thermostat shows the temperature of its sensor by itself.
+
 ## 0.6.1
 
 Tried on homes of many kinds: empty, very large, without rooms, with devices that do not answer, and with people who are not administrators.

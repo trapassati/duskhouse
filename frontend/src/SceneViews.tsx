@@ -145,7 +145,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
       );
     };
     return (
-      <Sheet key={kind} title={t.scene[kind]} t={t} onClose={onClose}>
+      <Sheet key={kind} title={t.scene[kind]} t={t} onClose={() => setKind(null)}>
         {failure}
         <p className="px-1.5 text-[15px]">{t.sceneHint}</p>
         {rooms.map((room) => {

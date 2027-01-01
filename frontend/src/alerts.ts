@@ -24,7 +24,7 @@ export const isDanger = (kind: AlertKind): boolean => ORDER.indexOf(kind) < 4;
 export const canHide = (kind: AlertKind): boolean => ORDER.indexOf(kind) > 2;
 
 /** CO2 in ppm from which the air of a room is stale. */
-const STALE = 1500;
+export const STALE = 1500;
 /** Percent at which a battery should be changed. */
 const LOW = 15;
 const WET: (Condition | null)[] = ["rain", "storm", "snow"];
@@ -76,7 +76,7 @@ export function alertsOf(hass: Hass, rooms: Room[], condition: Condition | null)
     const { entity_id: id, attributes } = state;
     if (!kind || hass.entities[id]?.hidden || (kind === "battery" && recharges(hass, id))) continue;
     const device = hass.devices[hass.entities[id]?.device_id ?? ""];
-    const room = areaOf(hass, id);
+    const room = rooms.find(({ openings }) => openings.some((opening) => opening.id === id))?.id || areaOf(hass, id);
     alerts.push({
       id,
       kind,

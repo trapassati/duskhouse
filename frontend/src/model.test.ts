@@ -11,8 +11,10 @@ import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
 import { changePrefs, orderOf, readPrefs } from "./prefs";
 import { inUse, mainAction, nowOn, playerOf } from "./players";
+import { readSeries, scaleOf, seriesFrom } from "./readings";
 import { planScene, shownScenes, wantOf, type SceneConfig } from "./scenes";
 import { callsFor, colorCall, glowsOf, lightsOn, placeable, roomsOf, swatchesFor, SWATCHES, withDomain, type OwnRooms } from "./rooms";
+import type { Hass } from "./types";
 
 describe("rooms", () => {
   it("leaves out status LEDs, hidden lights and groups of listed lights", () => {
@@ -107,8 +109,10 @@ describe("rooms from a dashboard", () => {
 
   it("hides devices and falls back to the area when a saved one is gone", () => {
     const rooms = roomsOf(hass, { entities: { "light.table": null, "light.desk": "gone", "light.worktop": "" } });
-    expect(rooms.map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Living room", "Study", ""]);
-    expect(rooms[3].lights.map((light) => light.id)).toEqual(["light.desk"]);
+    expect(rooms.map((room) => room.name)).toEqual(["Bathroom", "Bedroom", "Kitchen", "Living room", "Study", ""]);
+    // Only its window is left in the kitchen.
+    expect(rooms[2].lights).toEqual([]);
+    expect(rooms[4].lights.map((light) => light.id)).toEqual(["light.desk"]);
   });
 
   it("puts a device in the tab with its name, wherever else it is", () => {
@@ -304,6 +308,107 @@ describe("homes unlike ours", () => {
     const hass = pretendHome();
     hass.areas = Object.fromEntries(["10", "2"].map((n) => [n, { area_id: n, name: `Room ${n}`, temperature_entity_id: "sensor.living" }]));
     expect(roomsOf(hass).map(({ name }) => name).filter(Boolean)).toEqual(["Room 2", "Room 10"]);
+  });
+});
+
+describe("the air of the rooms", () => {
+  const sensor = (hass: Hass, id: string, state: string, device_class: string, entry = {}) => {
+    hass.states[id] = { entity_id: id, state, attributes: { device_class, state_class: "measurement" } };
+    hass.entities[id] = { entity_id: id, ...entry };
+  };
+  const readings = (hass: Hass, id: string) => roomsOf(hass).find((room) => room.id === id)?.readings;
+
+  it("takes the thermostat first, then the device that measures more", () => {
+    const hass = pretendHome();
+    sensor(hass, "sensor.a", "25", "temperature", { area_id: "bedroom", device_id: "x" });
+    sensor(hass, "sensor.b", "55", "humidity", { area_id: "bedroom", device_id: "x" });
+    expect(readings(hass, "bedroom")).toEqual({
+      temperature: { id: "climate.bedroom", attribute: "current_temperature", value: 19.6 },
+      humidity: { id: "sensor.b", attribute: null, value: 55 },
+    });
+    hass.states["climate.bedroom"] = { ...hass.states["climate.bedroom"], attributes: { supported_features: 1 }, state: "unavailable" };
+    expect(readings(hass, "bedroom")?.temperature?.id).toBe("sensor.a");
+  });
+
+  it("does not read the fridge, a dew point or a diagnostic", () => {
+    const hass = pretendHome();
+    sensor(hass, "sensor.fridge", "4", "temperature", { area_id: "kitchen", device_id: "fridge" });
+    sensor(hass, "sensor.freezer", "-18", "temperature", { area_id: "kitchen", device_id: "fridge" });
+    sensor(hass, "sensor.plug", "40", "temperature", { area_id: "kitchen", device_id: "plug" });
+    hass.entities["switch.plug"] = { entity_id: "switch.plug", device_id: "plug" };
+    sensor(hass, "sensor.dew", "9", "temperature", { area_id: "kitchen", platform: "thermal_comfort" });
+    sensor(hass, "sensor.chip", "50", "temperature", { area_id: "kitchen", entity_category: "diagnostic" });
+    expect(readings(hass, "kitchen")).toEqual({});
+    sensor(hass, "sensor.wall", "20", "temperature", { area_id: "kitchen", device_id: "wall" });
+    expect(readings(hass, "kitchen")?.temperature?.id).toBe("sensor.wall");
+  });
+
+  it("lets the sensors follow a unit that was moved without them", () => {
+    const hass = pretendHome();
+    hass.areas.old = { area_id: "old", name: "Old" };
+    hass.devices.air = { area_id: "old" };
+    sensor(hass, "sensor.air_humidity", "46", "humidity", { device_id: "air" });
+    expect(readings(hass, "bedroom")?.humidity?.id).toBe("sensor.air_humidity");
+    expect(roomsOf(hass).some(({ id }) => id === "old")).toBe(false);
+  });
+
+  const now = Date.parse("2027-01-01T12:10:00Z");
+  it("weighs each value by how long it held and leaves gaps", () => {
+    const at = (time: string) => Date.parse(`2027-01-01T${time}:00Z`);
+    const { start, size, values } = seriesFrom(
+      [
+        { from: at("11:30"), to: at("11:35"), value: 10 },
+        { from: at("11:35"), to: at("11:45"), value: 40 },
+        { from: at("11:45"), to: at("12:00"), value: null },
+        { from: at("12:00"), to: at("23:00"), value: 7 },
+      ],
+      "day",
+      now,
+    );
+    expect(values).toHaveLength(96);
+    expect(start + 95 * size).toBe(at("12:00"));
+    expect(values.slice(-4)).toEqual([null, 30, null, 7]);
+  });
+
+  it("reads statistics, and the history of what has none", async () => {
+    const hass = pretendHome();
+    const asked: unknown[] = [];
+    hass.callWS = async (message: Record<string, unknown>) => {
+      asked.push(message.type);
+      return (message.type === "history/history_during_period"
+        ? { "climate.bedroom": [{ s: "heat", a: { current_temperature: 19 }, lu: now / 1000 - 7200 }, { s: "unavailable", a: {}, lu: now / 1000 - 3600 }], "sensor.living": [{ s: "21", lu: now / 1000 - 600 }] }
+        : {}) as never;
+    };
+    const climate = await readSeries(hass, { id: "climate.bedroom", attribute: "current_temperature", value: 19 }, "day", now);
+    expect(climate.values.at(-6)).toBe(19);
+    expect(climate.values.at(-1)).toBeNull();
+    const living = await readSeries(hass, { id: "sensor.living", attribute: null, value: 21 }, "week", now);
+    expect(living.values.at(-1)).toBe(21);
+    expect(asked).toEqual(["history/history_during_period", "recorder/statistics_during_period", "history/history_during_period"]);
+  });
+
+  it("does not make small changes look large", () => {
+    expect(scaleOf("temperature", [20.1, 20.3])).toEqual([19, 23]);
+    expect(scaleOf("humidity", [97, 99])).toEqual([80, 100]);
+    expect(scaleOf("co2", [480, 2610])).toEqual([400, 2700]);
+  });
+});
+
+describe("windows and doors", () => {
+  it("are in their rooms, the open ones first, and make no card without a room", () => {
+    const hass = pretendHome();
+    delete hass.entities["light.porch"];
+    delete hass.states["light.porch"];
+    hass.states["binary_sensor.attic"] = { entity_id: "binary_sensor.attic", state: "on", attributes: { device_class: "window" } };
+    hass.states["binary_sensor.a"] = { entity_id: "binary_sensor.a", state: "off", attributes: { device_class: "window" } };
+    const rooms = roomsOf(hass, { entities: { "binary_sensor.a": "living" } });
+    expect(rooms.find(({ id }) => id === "living")?.openings.map(({ id, open }) => [id, open])).toEqual([
+      ["binary_sensor.balcony", true],
+      ["binary_sensor.a", false],
+    ]);
+    expect(rooms.some(({ id }) => id === "")).toBe(false);
+    expect(placeable(hass).map(({ entity_id }) => entity_id)).toContain("binary_sensor.attic");
+    expect(placeable(hass).map(({ entity_id }) => entity_id)).not.toContain("binary_sensor.leak");
   });
 });
 

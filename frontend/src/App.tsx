@@ -82,6 +82,8 @@ export function App({ hass, narrow, config }: Props) {
   const now = useNow();
   const hidden = useHidden();
   const [open, setOpen] = useState<Open>(null);
+  /** Whether the open panel was chosen in More, where closing it leads back. */
+  const [fromMore, setFromMore] = useState(false);
   const [trial, setTrial] = useState<Condition | null>(null);
 
   const t = stringsFor(hass.language);
@@ -167,10 +169,18 @@ export function App({ hass, narrow, config }: Props) {
   const round = "grid size-12 place-items-center rounded-full border border-white/25 bg-white/14";
   const toggleMenu = () =>
     root.current?.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
+  const focused = () => (root.current?.getRootNode() as ShadowRoot).activeElement;
   const show = useCallback((next: Open) => {
-    opener.current = (root.current?.getRootNode() as ShadowRoot).activeElement;
+    opener.current = focused();
+    setFromMore(false);
     setOpen(next);
   }, []);
+  const chosen = useRef<Element | null>(null);
+  const deeper = (next: Open) => {
+    chosen.current = focused();
+    setFromMore(true);
+    setOpen(next);
+  };
   const openRoom = useCallback((id: string) => show({ panel: "room", id }), []);
   const openAlerts = useCallback(() => show({ panel: "alerts" }), []);
   const openMusic = useCallback(() => show({ panel: "music" }), []);
@@ -180,9 +190,11 @@ export function App({ hass, narrow, config }: Props) {
       setOwn({ entities: {} });
       skipRooms(latest.current).catch(() => undefined);
     }
-    setOpen(null);
+    const back = fromMore && open?.panel !== "settings";
+    setFromMore(false);
+    setOpen(back ? { panel: "settings" } : null);
     // The page is inert until the panel is gone.
-    requestAnimationFrame(() => (opener.current as HTMLElement | null)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => ((back ? chosen : opener).current as HTMLElement | null)?.focus({ preventScroll: true }));
   };
   const call = useCallback((calls: Call[]) => {
     for (const { domain, service, data, ids } of withDomain(calls))
@@ -373,22 +385,25 @@ export function App({ hass, narrow, config }: Props) {
         </div>
       </div>
 
-      {open?.panel === "settings" && (
-        <Settings
+      {/* It waits behind what it opened, where the person left it. */}
+      {(open?.panel === "settings" || (open && fromMore)) && (
+        <div className={open.panel === "settings" ? "" : "invisible"}>
+          <Settings
           hass={hass}
           t={t}
           trial={trial}
           onTrial={setTrial}
           onClose={close}
           onOptions={hass.user?.is_admin ? openOptions : undefined}
-          onCustomize={prefs && (() => setOpen({ panel: "customize" }))}
-          onAlerts={() => setOpen({ panel: "alerts" })}
-          onRooms={openSetup}
-          onMusic={rooms.some(({ players }) => players.length > 0) ? () => setOpen({ panel: "music" }) : undefined}
-          onScenes={hass.user?.is_admin && scenes && (rooms.length > 0 || ownScenes(hass).length > 0) ? () => setOpen({ panel: "scenes" }) : undefined}
-          onOrder={hass.user?.is_admin && rooms.length > 1 ? () => setOpen({ panel: "order" }) : undefined}
-          onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
+          onCustomize={prefs && (() => deeper({ panel: "customize" }))}
+          onAlerts={() => deeper({ panel: "alerts" })}
+          onRooms={hass.user?.is_admin ? () => deeper({ panel: "setup" }) : undefined}
+          onMusic={rooms.some(({ players }) => players.length > 0) ? () => deeper({ panel: "music" }) : undefined}
+          onScenes={hass.user?.is_admin && scenes && (rooms.length > 0 || ownScenes(hass).length > 0) ? () => deeper({ panel: "scenes" }) : undefined}
+          onOrder={hass.user?.is_admin && rooms.length > 1 ? () => deeper({ panel: "order" }) : undefined}
+          onGuide={hass.user?.is_admin ? () => deeper({ panel: "guide" }) : undefined}
         />
+        </div>
       )}
       {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} gates={gates.map(({ id }) => id)} t={t} onKept={setOwn} onClose={close} />}
       {open?.panel === "order" && (
@@ -465,7 +480,7 @@ export function App({ hass, narrow, config }: Props) {
         />
       )}
       {watched.length > 0 && <CameraSheet cameras={watched} t={t} getHass={getHass} onClose={close} />}
-      {room && <RoomSheet room={room} language={hass.language} {...sheet} />}
+      {room && <RoomSheet room={room} language={hass.language} getHass={getHass} {...sheet} />}
       {/* It would cover the controls of a panel. */}
       <Toast notice={open ? null : notice} t={t} />
       {open?.panel !== "guide" && (

@@ -13,6 +13,7 @@
 - The windows of the house light up with the lights of your rooms, in their colour and brightness.
 - Each room has a card: tap it to switch its lights, drag it to dim them, open it for each light and its colour.
 - Thermostats and ventilation units are in their rooms, and together in one panel.
+- Each room has charts of its temperature, humidity and CO₂, and tells which windows and doors are open.
 - The energy of the home, now and today, with sun, battery and grid as set in the energy dashboard.
 - Each person chooses what the page shows and in which order.
 - Music: players with volume, tracks and source in their rooms, and what plays now above them.
@@ -37,7 +38,7 @@ Duskhouse appears in the sidebar. The first time you open it, three short steps 
 
 Under **Settings > Devices & services > Duskhouse**, select **Configure** to change the gates, the weather service and an outdoor temperature sensor. A gate can be a cover, a lock, a button, a switch or a script; without one, no gate is shown. Without a choice, Duskhouse uses the first weather service it finds.
 
-A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. A wall switch that turns on a light appears once you give it a room there. Lights without an area share one card and one window. Choose the order of the cards in **More > Order of the rooms**. A light hidden in Home Assistant is hidden here too. The temperature of a room is the sensor chosen in its area, or that of its thermostat.
+A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. A wall switch that turns on a light appears once you give it a room there. Lights without an area share one card and one window. Choose the order of the cards in **More > Order of the rooms**. A light hidden in Home Assistant is hidden here too. The temperature and humidity of a room come from the sensors chosen in its area. Without a choice, Duskhouse uses its thermostat and then a sensor in the room. Windows and doors appear in the room of their sensor.
 
 ## Italiano
 

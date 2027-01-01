@@ -36,6 +36,14 @@ export const pretendSources = [
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+const hourOf = (time: number) => new Date(time).getHours() + new Date(time).getMinutes() / 60;
+/** How the air of the living room goes in a day. */
+const pretendWaves: Record<string, (hour: number) => number> = {
+  "sensor.living": (hour) => 20.3 + 1.3 * Math.sin(((hour - 12) / 24) * 2 * Math.PI),
+  "sensor.living_humidity": (hour) => 51 + 6 * Math.cos((hour / 24) * 2 * Math.PI),
+  "sensor.living_co2": (hour) => 620 + (hour > 17 ? (hour - 17) * 520 : hour < 2 ? 900 - hour * 400 : hour > 7 && hour < 9 ? 380 : 0),
+};
+
 /** A pretend home, for development and tests. No real device is involved. */
 export function pretendHome(language = "en", onChange?: (hass: Hass) => void): Hass {
   const states: Record<string, EntityState> = {};
@@ -95,10 +103,11 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   part("sensor.air_filter", "filter_status", "bad");
   part("button.air_filter", "filter_reset", "unknown");
   const sensor = (id: string, state: string, device_class: string, friendly_name: string, area_id: string) =>
-    add(id, state, { device_class, friendly_name, unit_of_measurement: id.startsWith("sensor.") ? (device_class === "battery" ? "%" : "ppm") : undefined }, { area_id });
+    add(id, state, { device_class, friendly_name, state_class: id.startsWith("sensor.") ? "measurement" : undefined, unit_of_measurement: id.startsWith("sensor.") ? (device_class === "battery" ? "%" : "ppm") : undefined }, { area_id });
   sensor("sensor.living_co2", "1720", "carbon_dioxide", "Living room CO2", "living");
   sensor("sensor.motion_battery", "64", "battery", "Motion sensor", "study");
   sensor("binary_sensor.window", "off", "window", "Kitchen window", "kitchen");
+  sensor("binary_sensor.balcony", "on", "door", "Balcony door", "living");
   sensor("binary_sensor.leak", "off", "moisture", "Sink", "kitchen");
   const cover = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100v100H0z" fill="#F0A37E"/><circle cx="62" cy="40" r="24" fill="#FFE3C2"/><path d="M0 74q30-20 55-6t45-8v40H0z" fill="#8A4F9E"/></svg>')}`;
   add(
@@ -126,7 +135,8 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><path d="M0 0h320v180H0z" fill="${sky}"/><path d="M0 84l70-26 80 22 80-30 90 28v102H0z" fill="#3D4A9C"/><path d="M0 118h320v62H0z" fill="${ground}"/><path d="M130 118h60l60 62H70z" fill="#A7B1E4"/></svg>`)}#`;
   add("camera.driveway", "idle", { friendly_name: "Driveway", entity_picture: view("#6F7CCB", "#283272") });
   add("camera.garden", "idle", { friendly_name: "Garden", entity_picture: view("#8792DA", "#2B3A6E") });
-  add("sensor.living", "21.4");
+  add("sensor.living", "21.4", { device_class: "temperature", state_class: "measurement", unit_of_measurement: "°C" }, { area_id: "living", device_id: "station" });
+  add("sensor.living_humidity", "52", { device_class: "humidity", state_class: "measurement", unit_of_measurement: "%" }, { area_id: "living", device_id: "station" });
   add("weather.home", "rainy", { temperature: 11, temperature_unit: "°C" });
   add("sensor.garden", "9.8", { unit_of_measurement: "°C" });
   add("sun.sun", "below_horizon", { elevation: 1 });
@@ -134,7 +144,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   const hass: Hass = {
     states,
     entities,
-    devices: { worktop: { area_id: "kitchen" }, air: {} },
+    devices: { worktop: { area_id: "kitchen" }, air: {}, station: {} },
     areas: Object.fromEntries(
       [
         ["living", "Living room"],
@@ -178,6 +188,13 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
       if (message.type === "energy/get_prefs") return { energy_sources: pretendSources } as T;
       if (message.type === "recorder/statistics_during_period") {
         const start = Date.parse(String(message.start_time));
+        if ((message.types as string[]).includes("mean")) {
+          const [id] = message.statistic_ids as string[];
+          const size = message.period === "hour" ? 3_600_000 : 300_000;
+          const count = Math.floor((Date.now() - start) / size);
+          const wave = pretendWaves[id] ?? (() => 20);
+          return { [id]: Array.from({ length: count }, (_, i) => ({ start: start + i * size, end: start + (i + 1) * size, mean: wave(hourOf(start + i * size)) })) } as T;
+        }
         const shapes: Record<string, (hour: number) => number> = {
           "sensor.meter_in": (hour) => (hour < 7 ? 0.15 : hour > 20 ? 0.4 : 0.02),
           "sensor.meter_out": (hour) => (hour > 10 && hour < 15 ? 0.5 : 0),
@@ -191,6 +208,24 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
             (row) => row.start < now,
           );
         return Object.fromEntries((message.statistic_ids as string[]).map((id) => [id, rows(id)])) as T;
+      }
+      if (message.type === "history/history_during_period") {
+        const start = Date.parse(String(message.start_time));
+        const [id] = message.entity_ids as string[];
+        const climate = id.startsWith("climate.");
+        return {
+          [id]: Array.from({ length: Math.ceil((Date.now() - start) / 1_200_000) }, (_, i) => {
+            const at = start + i * 1_200_000;
+            const wave = 1.4 * Math.sin(((hourOf(at) - 12) / 24) * 2 * Math.PI);
+            const near = (value: unknown) => (typeof value === "number" ? value + wave : undefined);
+            const { current_temperature, current_humidity } = hass.states[id].attributes;
+            return {
+              s: climate ? "heat" : String(50 + wave),
+              a: { current_temperature: near(current_temperature), current_humidity: near(current_humidity) },
+              lu: at / 1000,
+            };
+          }),
+        } as T;
       }
       if (message.type === "lovelace/dashboards/list") return [] as T;
       if (message.type === "lovelace/config") return pretendDashboard as T;

@@ -2,15 +2,19 @@ import { createElement, memo, useState } from "react";
 import { isDanger, type Alert } from "./alerts";
 import { AlertPill, look } from "./AlertsSheet";
 import { ClimateRows, Fan, PanelLinks } from "./ClimateRows";
+import { Charts } from "./Charts";
 import { Dimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { NOTE, PlayerCard } from "./PlayerViews";
-import { colorCall, colorOf, swatchesFor, type Call, type Light, type Room } from "./rooms";
+import { colorCall, colorOf, swatchesFor, type Call, type Light, type Opening, type Room } from "./rooms";
 import { Sheet } from "./Sheet";
+import type { Hass } from "./types";
 
 export const BULB =
   "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z";
+const WINDOW = { open: "M4 4h16v15H4zM4 4l6 3.5v14L4 19M20 4l-6 3.5v14l6-2.5", closed: "M5 3h14v18H5zM12 3v18M5 12h14" };
+const DOOR = { open: "M5 21V3h8M5 21h8M13 3l6 2.5V21l-6-1.5zM15.8 12v1.5", closed: "M6 21V3h12v18M3 21h18M14.8 12v1.5" };
 const HOME = "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5";
 /** For areas without an icon of their own, a guess from the name. */
 const GUESSES: [RegExp, string][] = [
@@ -67,6 +71,7 @@ export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, la
           const dims = room.lights.some((light) => light.dims);
           const alert = alerts.find((alert) => alert.room === room.id && room.id !== "");
           const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
+          const open = room.openings.find(({ open }) => open);
           const face = (level: number) => (
             <>
               <span className="flex items-center gap-2.5">
@@ -89,6 +94,7 @@ export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, la
               <span className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-[17px] font-medium">{name}</span>
                 <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
+                  {open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />}
                   {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
                   {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
                   {level > 0 && dims ? `${level}%` : ""}
@@ -112,7 +118,7 @@ export const Rooms = memo(function Rooms({ rooms, empty, alerts, onAlerts, t, la
               )}
               {/* Without lights to switch, the whole card opens the room. */}
               <button
-                aria-label={t.open(name)}
+                aria-label={open ? `${t.open(name)}, ${t.somethingOpen}` : t.open(name)}
                 onClick={() => onOpen(room.id)}
                 className={`absolute top-1.5 right-0.5 grid h-14 w-12 place-items-center rounded-[22px] ${room.lights.length ? "" : "before:absolute before:-top-1.5 before:-right-0.5 before:h-[118px] before:w-[100cqw]"}`}
               >
@@ -177,6 +183,18 @@ function LightRow({ light, t, onCall }: { light: Light; t: Strings; onCall: (cal
   );
 }
 
+function OpeningRow({ opening: { name, door, open }, t }: { opening: Opening; t: Strings }) {
+  return (
+    <li className="flex min-h-13 items-center gap-3 rounded-[20px] bg-white/12 py-2 pr-4 pl-5">
+      <Icon path={(door ? DOOR : WINDOW)[open ? "open" : "closed"]} size={23} />
+      <span className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">{name}</span>
+      <span className={`text-[15px] ${open ? "rounded-full bg-white px-3 py-1 font-semibold text-ink" : ""}`}>
+        {open === null ? t.unavailable : open ? t.isOpen : t.isClosed}
+      </span>
+    </li>
+  );
+}
+
 const secondary = "mt-3 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold";
 
 interface SheetProps {
@@ -188,7 +206,9 @@ interface SheetProps {
   onVisit: (path: string) => void;
 }
 
-export function RoomSheet({ room, language, t, onCall, onClose, onSetup, onVisit }: SheetProps & { room: Room; language: string }) {
+export function RoomSheet({ room, language, getHass, t, onCall, onClose, onSetup, onVisit }: SheetProps & { room: Room; language: string; getHass: () => Hass }) {
+  const controls = room.lights.length + room.climates.length + room.players.length;
+  const bare = controls + room.openings.length + Object.keys(room.readings).length === 0;
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
   return (
@@ -228,9 +248,20 @@ export function RoomSheet({ room, language, t, onCall, onClose, onSetup, onVisit
           ))}
         </div>
       )}
+      {room.openings.length > 0 && (
+        <section aria-label={t.openings} className="mt-5">
+          <h2 className="mb-2 px-1.5 text-base font-semibold">{t.openings}</h2>
+          <ul className="flex flex-col gap-2.5">
+            {room.openings.map((opening) => (
+              <OpeningRow key={opening.id} opening={opening} t={t} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <Charts readings={room.readings} getHass={getHass} t={t} language={language} />
       {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
-      {room.lights.length + room.climates.length + room.players.length === 0 && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
-      {onSetup && (!room.id || room.lights.length + room.climates.length + room.players.length === 0) && (
+      {bare && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
+      {onSetup && (!room.id || bare) && (
         <button className={secondary} onClick={onSetup}>
           {t.roomSetup}
         </button>

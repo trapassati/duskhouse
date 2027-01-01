@@ -21,7 +21,7 @@ export interface Hass {
   devices: Record<string, { area_id?: string | null; name?: string | null; name_by_user?: string | null }>;
   areas: Record<
     string,
-    { area_id: string; name: string; icon?: string | null; temperature_entity_id?: string | null }
+    { area_id: string; name: string; icon?: string | null; temperature_entity_id?: string | null; humidity_entity_id?: string | null }
   >;
   language: string;
   panels?: Record<string, unknown>;
