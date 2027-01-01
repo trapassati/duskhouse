@@ -12,6 +12,12 @@ if (temperature) hass.states["sensor.garden"].state = temperature;
 const sun = query.get("sun");
 if (sun) hass.states["sun.sun"].attributes.elevation = Number(sun);
 
+// Such as ?set=binary_sensor.leak:on
+for (const pair of query.getAll("set")) {
+  const [id, state] = pair.split(":");
+  hass.states[id].state = state;
+}
+
 const config = {
   outdoor_temperature: "sensor.garden",
   gate: query.has("nogate") ? undefined : "cover.gate",

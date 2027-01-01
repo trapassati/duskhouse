@@ -1,5 +1,7 @@
 import { createElement, memo, useState } from "react";
-import { ClimateRows, Fan, PanelLinks, WARNING } from "./ClimateRows";
+import { isDanger, type Alert } from "./alerts";
+import { AlertPill, look } from "./AlertsSheet";
+import { ClimateRows, Fan, PanelLinks } from "./ClimateRows";
 import { Dimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
@@ -39,6 +41,8 @@ const degrees = (room: Room, language: string): string =>
 
 interface ListProps {
   rooms: Room[];
+  alerts: Alert[];
+  onAlerts: () => void;
   t: Strings;
   language: string;
   onCall: (calls: Call[]) => void;
@@ -46,42 +50,36 @@ interface ListProps {
 }
 
 /** One card for each room: a tap switches its lights, a drag dims them. */
-export const Rooms = memo(function Rooms({ rooms, t, language, onCall, onOpen }: ListProps) {
+export const Rooms = memo(function Rooms({ rooms, alerts, onAlerts, t, language, onCall, onOpen }: ListProps) {
   return (
     <section aria-label={t.rooms}>
       <div className="mb-3 flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h2 className="text-[19px] font-semibold">{t.rooms}</h2>
-        {rooms
-          .filter(({ climates }) => climates.some((climate) => climate.kind === "ventilation" && climate.filter))
-          .map((room) => (
-            <button
-              key={room.id}
-              onClick={() => onOpen(room.id)}
-              className="flex min-h-11 items-center gap-2 rounded-full bg-[#ffe0b8] pr-3 pl-3.5 text-[15px] font-semibold text-[#2b1a05] text-shadow-none"
-            >
-              <Icon path={WARNING} size={20} />
-              {t.filterIn(roomName(room, t))}
-              <Icon path="M9 6l6 6-6 6" size={16} />
-            </button>
-          ))}
+        <AlertPill alerts={alerts} t={t} onOpen={onAlerts} />
       </div>
       {rooms.length === 0 && <p>{t.noRooms}</p>}
       <div className="grid grid-cols-2 gap-2.5 @min-[600px]:grid-cols-3 @min-[600px]:gap-3.5 @min-[1200px]:grid-cols-4">
         {rooms.map((room) => {
           const name = roomName(room, t);
           const dims = room.lights.some((light) => light.dims);
+          const alert = alerts.find((alert) => alert.room === room.id && room.id !== "");
           const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
           const face = (level: number) => (
             <>
               <span className="flex items-center gap-2.5">
                 <span
-                  className="grid size-[42px] shrink-0 place-items-center rounded-full"
+                  className="relative grid size-[42px] shrink-0 place-items-center rounded-full"
                   style={{
                     background: level ? colorOf(room.lights) : "rgba(255, 255, 255, 0.18)",
                     color: level ? "#0a0d1f" : undefined,
                   }}
                 >
                   <RoomIcon room={room} />
+                  {alert && (
+                    <span className={`absolute -top-1 -right-1 grid size-5 place-items-center rounded-full ${look(isDanger(alert.kind))}`}>
+                      <Icon path="M12 4v10M12 19.5v.01" size={14} />
+                    </span>
+                  )}
                 </span>
                 <span className="text-[19px] font-medium">{degrees(room, language)}</span>
               </span>

@@ -18,7 +18,7 @@ export interface EntityEntry {
 export interface Hass {
   states: Record<string, EntityState>;
   entities: Record<string, EntityEntry>;
-  devices: Record<string, { area_id?: string | null }>;
+  devices: Record<string, { area_id?: string | null; name?: string | null; name_by_user?: string | null }>;
   areas: Record<
     string,
     { area_id: string; name: string; icon?: string | null; temperature_entity_id?: string | null }

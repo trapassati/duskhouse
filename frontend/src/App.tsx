@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { alertsOf, canHide, hideAlert, readHidden } from "./alerts";
+import { AlertsSheet } from "./AlertsSheet";
 import { readOwnRooms, skipRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
@@ -47,7 +49,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -97,6 +99,16 @@ export function App({ hass, narrow, config }: Props) {
   const lights = own?.lights?.filter((id) => !gates.some((gate) => gate.id === id));
   const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own && { ...own, lights }));
   const weather = outdoors(hass, config);
+  // Undefined until Home Assistant answers, so that a hidden alert does not flash.
+  const [unwanted, setUnwanted] = useState<string[]>();
+  useEffect(() => {
+    readHidden(latest.current).then(setUnwanted, () => setUnwanted([]));
+  }, []);
+  const alerts = useSteady(
+    unwanted === undefined || own === undefined
+      ? []
+      : alertsOf(hass, rooms, weather.condition).filter(({ id, kind }) => !canHide(kind) || !unwanted.includes(id)),
+  );
   const moment = momentOf(hass, now.getHours());
   const condition = trial ?? weather.condition;
   // A tried effect comes with a temperature that suits it.
@@ -120,6 +132,7 @@ export function App({ hass, narrow, config }: Props) {
     setOpen(next);
   }, []);
   const openRoom = useCallback((id: string) => show({ panel: "room", id }), []);
+  const openAlerts = useCallback(() => show({ panel: "alerts" }), []);
   const openCamera = useCallback((id: string) => show({ panel: "camera", id }), []);
   const close = () => {
     if (open?.panel === "guide" && !own) {
@@ -258,7 +271,7 @@ export function App({ hass, narrow, config }: Props) {
           </div>
           </div>
           <div className={`columns ${SIDES} pb-[calc(var(--bottom)+100px)]`}>
-            {own === undefined ? <div /> : <Rooms rooms={rooms} t={t} language={hass.language} onCall={call} onOpen={openRoom} />}
+            {own === undefined ? <div /> : <Rooms rooms={rooms} alerts={alerts} onAlerts={openAlerts} t={t} language={hass.language} onCall={call} onOpen={openRoom} />}
             {cameras.length > 0 && <Cameras cameras={cameras} t={t} onOpen={openCamera} />}
           </div>
         </div>
@@ -272,6 +285,7 @@ export function App({ hass, narrow, config }: Props) {
           onTrial={setTrial}
           onClose={close}
           onOptions={hass.user?.is_admin ? openOptions : undefined}
+          onAlerts={() => setOpen({ panel: "alerts" })}
           onRooms={openSetup}
           onOrder={hass.user?.is_admin && rooms.length > 1 ? () => setOpen({ panel: "order" }) : undefined}
           onGuide={hass.user?.is_admin ? () => setOpen({ panel: "guide" }) : undefined}
@@ -300,6 +314,20 @@ export function App({ hass, narrow, config }: Props) {
           language={hass.language}
           onCall={call}
           onVisit={visit}
+          onClose={close}
+        />
+      )}
+      {open?.panel === "alerts" && (
+        <AlertsSheet
+          alerts={alerts}
+          hidden={(unwanted ?? [])
+            .filter((id) => hass.states[id])
+            .map((id) => ({ id, name: String(hass.states[id].attributes.friendly_name ?? id) }))}
+          rooms={rooms.map(({ id }) => id)}
+          t={t}
+          language={hass.language}
+          onRoom={(id) => setOpen({ panel: "room", id })}
+          onHide={(id, hide) => hideAlert(latest.current, id, hide).then(setUnwanted)}
           onClose={close}
         />
       )}

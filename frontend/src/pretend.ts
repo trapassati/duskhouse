@@ -92,6 +92,12 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   part("sensor.air_quality", "air_quality", "good");
   part("sensor.air_filter", "filter_status", "bad");
   part("button.air_filter", "filter_reset", "unknown");
+  const sensor = (id: string, state: string, device_class: string, friendly_name: string, area_id: string) =>
+    add(id, state, { device_class, friendly_name, unit_of_measurement: id.startsWith("sensor.") ? (device_class === "battery" ? "%" : "ppm") : undefined }, { area_id });
+  sensor("sensor.living_co2", "1720", "carbon_dioxide", "Living room CO2", "living");
+  sensor("sensor.motion_battery", "64", "battery", "Motion sensor", "study");
+  sensor("binary_sensor.window", "off", "window", "Kitchen window", "kitchen");
+  sensor("binary_sensor.leak", "off", "moisture", "Sink", "kitchen");
   add("lock.intercom", "locked", { supported_features: 0 }, { area_id: "living" });
   add("cover.gate", "closed", { supported_features: 11 });
   const view = (sky: string, ground: string) =>

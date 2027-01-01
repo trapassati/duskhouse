@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { alertsOf, hideAlert, readHidden } from "./alerts";
 import { gateService, gatesOf, openersOf } from "./gates";
 import { dayFrom, liveOf, metersOf, readDay } from "./energy";
 import { isHomePage, setHomePage } from "./homepage";
@@ -279,6 +280,58 @@ describe("climate", () => {
     expect(stepped(thermostat, 19.3, -1)).toBe(19);
     expect(stepped(thermostat, 30, 1)).toBe(30);
     expect(stepped({ ...thermostat, step: 0.1 }, 19.2, 1)).toBe(19.3);
+  });
+});
+
+describe("alerts", () => {
+  const home = () => {
+    const hass = pretendHome();
+    const set = (id: string, state: string, attributes = {}, entry = {}) => {
+      hass.states[id] = { entity_id: id, state, attributes: { ...hass.states[id]?.attributes, ...attributes } };
+      hass.entities[id] = { ...hass.entities[id], entity_id: id, ...entry };
+    };
+    const kinds = (weather: "rain" | "clear" | null = "clear") =>
+      alertsOf(hass, roomsOf(hass), weather).map(({ kind, id }) => `${kind} ${id}`);
+    return { hass, set, kinds };
+  };
+  const battery = { device_class: "battery", unit_of_measurement: "%" };
+
+  it("puts dangers first and tells of stale air and filters", () => {
+    const { set, kinds, hass } = home();
+    set("binary_sensor.leak", "on");
+    expect(kinds()).toEqual(["water binary_sensor.leak", "air sensor.living_co2", "filter climate.air"]);
+    expect(alertsOf(hass, [], null)[1]).toMatchObject({ room: "living", place: "Living room", value: 1720 });
+    set("sensor.living_co2", "900");
+    set("binary_sensor.leak", "unavailable");
+    expect(kinds()).toEqual(["filter climate.air"]);
+  });
+
+  it("minds an open window only in bad weather", () => {
+    const { set, kinds } = home();
+    set("binary_sensor.window", "on");
+    expect(kinds("clear")).not.toContain("window binary_sensor.window");
+    expect(kinds("rain")).toContain("window binary_sensor.window");
+  });
+
+  it("names a low battery once, and not those that are recharged", () => {
+    const { set, kinds } = home();
+    set("sensor.button", "8", battery, { device_id: "button" });
+    set("binary_sensor.button", "on", { device_class: "battery" }, { device_id: "button" });
+    set("sensor.phone", "5", battery, { device_id: "phone", platform: "mobile_app" });
+    set("sensor.store", "5", battery, { device_id: "store" });
+    set("sensor.store_power", "5", { device_class: "power" }, { device_id: "store" });
+    set("sensor.silent", "unknown", battery);
+    set("sensor.secret", "3", battery, { hidden: true });
+    expect(kinds().filter((kind) => kind.startsWith("battery"))).toEqual(["battery sensor.button"]);
+  });
+
+  it("remembers what a person does not want to be told", async () => {
+    const { hass } = home();
+    expect(await readHidden(hass)).toEqual([]);
+    await hideAlert(hass, "sensor.a", true);
+    await hideAlert(hass, "sensor.b", true);
+    expect(await hideAlert(hass, "sensor.a", false)).toEqual(["sensor.b"]);
+    expect(await readHidden(hass)).toEqual(["sensor.b"]);
   });
 });
 

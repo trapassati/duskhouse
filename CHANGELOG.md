@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+Alerts.
+
+- What needs attention shows beside the rooms, and on the card of its room: smoke, gas, water leaks, stale air (CO2 from 1500 ppm), windows open in the rain or snow, filters to clean and low batteries (15% or less).
+- Everything is found by itself from the sensors you have. Phones, vacuums, cars and home batteries are left out of the low batteries.
+- Any alert can be hidden for you alone, except smoke and gas, and shown again under **More > Alerts**.
+
 ## 0.2.0
 
 Energy.

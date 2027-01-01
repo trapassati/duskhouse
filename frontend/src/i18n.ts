@@ -1,3 +1,4 @@
+import type { AlertKind } from "./alerts";
 import type { Condition } from "./model";
 import type { GateKind } from "./gates";
 import type { Swatch } from "./rooms";
@@ -90,7 +91,6 @@ const en = {
   modeOf: (name: string) => `Mode, ${name}`,
   speedOf: (name: string) => `Speed, ${name}`,
   cleanFilter: "The filter needs cleaning",
-  filterIn: (room: string) => `Clean filter, ${room}`,
   filterSays: "The unit reports it",
   filterAsk: "Reset its counter?",
   filterCleaned: "I cleaned it",
@@ -114,6 +114,33 @@ const en = {
   options: "Choose gates and weather",
   menu: "Home Assistant menu",
   settings: "Settings",
+  alerts: "Alerts",
+  alertCount: (n: number) => `${n} alerts`,
+  alert: {
+    smoke: "Smoke",
+    monoxide: "Carbon monoxide",
+    gas: "Gas",
+    water: "Water leak",
+    air: "Stale air",
+    window: "Window open",
+    filter: "Filter to clean",
+    battery: "Low battery",
+  } satisfies Record<AlertKind, string>,
+  alertSays: (kind: AlertKind, value: string | null) =>
+    kind === "air"
+      ? `CO₂ at ${value} ppm: open a window`
+      : kind === "window"
+        ? "Bad weather outside"
+        : kind === "battery" && value !== null
+          ? `${value}% left`
+          : "",
+  noAlerts: "All is well at home.",
+  alertsHint:
+    "You are told about smoke, gas, water leaks, stale air, windows open in the rain or snow, filters to clean and low batteries, if you have sensors for them. They show only here: no notification is sent.",
+  hideAlert: "Stop telling me",
+  hiddenAlerts: "You are not told about",
+  showAlert: "Tell me again",
+  alertNotSaved: "Home Assistant did not save the choice. Try again.",
   energy: "Energy",
   usesNow: (power: string) => `The home uses ${power}`,
   takesNow: (power: string) => `${power} from the grid`,
@@ -267,7 +294,6 @@ const it: Strings = {
   modeOf: (name) => `Modalità, ${name}`,
   speedOf: (name) => `Velocità, ${name}`,
   cleanFilter: "Filtro da pulire",
-  filterIn: (room) => `Filtro VMC, ${room}`,
   filterSays: "Lo segnala la VMC",
   filterAsk: "Azzero il contatore?",
   filterCleaned: "L'ho pulito",
@@ -291,6 +317,33 @@ const it: Strings = {
   options: "Scegli cancelli e meteo",
   menu: "Menu di Home Assistant",
   settings: "Impostazioni",
+  alerts: "Avvisi",
+  alertCount: (n) => `${n} avvisi`,
+  alert: {
+    smoke: "Fumo",
+    monoxide: "Monossido di carbonio",
+    gas: "Gas",
+    water: "Perdita d'acqua",
+    air: "Aria viziata",
+    window: "Finestra aperta",
+    filter: "Filtro da pulire",
+    battery: "Batteria scarica",
+  },
+  alertSays: (kind, value) =>
+    kind === "air"
+      ? `CO₂ a ${value} ppm: apri una finestra`
+      : kind === "window"
+        ? "Fuori c'è brutto tempo"
+        : kind === "battery" && value !== null
+          ? `Resta il ${value}%`
+          : "",
+  noAlerts: "In casa è tutto a posto.",
+  alertsHint:
+    "Qui trovi fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve, filtri da pulire e batterie scariche, se hai i sensori adatti. Gli avvisi si vedono solo qui: non arrivano notifiche.",
+  hideAlert: "Non avvisarmi più",
+  hiddenAlerts: "Non ti avviso per",
+  showAlert: "Avvisami di nuovo",
+  alertNotSaved: "Home Assistant non ha salvato la scelta. Riprova.",
   energy: "Consumi",
   usesNow: (power) => `La casa consuma ${power}`,
   takesNow: (power) => `${power} dalla rete`,
