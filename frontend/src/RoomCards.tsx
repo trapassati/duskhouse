@@ -1,8 +1,9 @@
-import { createElement, memo, useRef, useState } from "react";
+import { createElement, memo, useRef, useState, type ReactNode } from "react";
 import { isDanger, type Alert } from "./alerts";
 import { AlertPill, look } from "./AlertsSheet";
 import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
+import { runsOf, spread, useWidth } from "./columns";
 import { FanRow, ShadeRow } from "./DeviceRows";
 import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
@@ -280,28 +281,47 @@ interface RoomSheetProps extends SheetProps {
   onChoose: (light: string | null) => Promise<unknown>;
 }
 
+/** A part of the panel of a room, with about how tall it is: what it shows now does not count, or it would move at a touch. */
+interface Block {
+  key: string;
+  height: number;
+  content: ReactNode;
+}
+
+const COLUMNS = ["", "", "grid-cols-2", "grid-cols-3"];
+
 export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall, onClose, onSetup, onVisit }: RoomSheetProps) {
-  const bare = controlsOf(room) + room.openings.length + Object.keys(room.readings).length === 0;
+  const area = useRef<HTMLDivElement>(null);
+  const width = useWidth(area);
+  const charts = Object.keys(room.readings).length;
+  const bare = controlsOf(room) + room.openings.length + charts === 0;
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
-  return (
-    <Sheet
-      title={name}
-      subtitle={degrees(room, language) && room.lights.length ? `${degrees(room, language)}. ${t.lights(on)}` : degrees(room, language) || (room.lights.length ? t.lights(on) : undefined)}
-      t={t}
-      onClose={onClose}
-    >
-      <ul className="flex flex-col gap-2.5 empty:hidden">
-        {room.lights.map((light) => (
-          <LightRow key={light.id} light={light} t={t} onCall={onCall} />
-        ))}
-      </ul>
-      {room.lights.length > 1 && <CardLight lights={room.lights} chosen={chosen} t={t} onChoose={onChoose} />}
-      {room.climates.length > 0 && (
-        <div className="mt-5 flex flex-col gap-5">
+  const most = width >= 1000 ? 3 : width >= 700 ? 2 : 1;
+
+  const blocksWith = (lists: number): Block[] => [
+    ...runsOf(room.lights, lists).map((lights, i, all) => ({
+      key: `lights ${i}`,
+      height: lights.length * 70 + (i === all.length - 1 && room.lights.length > 1 ? 60 : 0),
+      content: (
+        <>
+          <ul className="flex flex-col gap-2.5">
+            {lights.map((light) => (
+              <LightRow key={light.id} light={light} t={t} onCall={onCall} />
+            ))}
+          </ul>
+          {i === all.length - 1 && room.lights.length > 1 && <CardLight lights={room.lights} chosen={chosen} t={t} onChoose={onChoose} />}
+        </>
+      ),
+    })),
+    ...room.climates.map((climate, i) => ({
+      key: climate.id,
+      height: climate.kind === "thermostat" ? 180 : 330,
+      content: (
+        <div className="flex flex-col gap-5">
           <ClimateRows
-            climates={room.climates}
-            nameOf={(climate) =>
+            climates={[climate]}
+            nameOf={() =>
               room.climates.filter(({ kind }) => kind === climate.kind).length > 1
                 ? climate.name
                 : climate.kind === "thermostat"
@@ -312,37 +332,85 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
             language={language}
             onCall={onCall}
           />
-          <PanelLinks climates={room.climates} t={t} onVisit={onVisit} />
+          {i === room.climates.length - 1 && <PanelLinks climates={room.climates} t={t} onVisit={onVisit} />}
         </div>
-      )}
-      {room.shades.length + room.fans.length > 0 && (
-        <div className="mt-5 flex flex-col gap-2.5">
-          {room.shades.map((shade) => (
-            <ShadeRow key={shade.id} shade={shade} t={t} onCall={onCall} />
-          ))}
-          {room.fans.map((fan) => (
-            <FanRow key={fan.id} fan={fan} t={t} onCall={onCall} />
-          ))}
-        </div>
-      )}
-      {room.players.length > 0 && (
-        <div className="mt-5 flex flex-col gap-2.5 first:mt-0">
-          {room.players.map((player) => (
-            <PlayerCard key={player.id} player={player} t={t} onCall={onCall} onVisit={onVisit} />
-          ))}
-        </div>
-      )}
-      {room.openings.length > 0 && (
-        <section aria-label={t.openings} className="mt-5">
-          <h2 className="mb-2 px-1.5 text-base font-semibold">{t.openings}</h2>
-          <ul className="flex flex-col gap-2.5">
-            {room.openings.map((opening) => (
-              <OpeningRow key={opening.id} opening={opening} t={t} />
+      ),
+    })),
+    ...(room.shades.length + room.fans.length > 0
+      ? [
+          {
+            key: "shades",
+            height: room.shades.length * 150 + room.fans.length * 70,
+            content: (
+              <div className="flex flex-col gap-2.5">
+                {room.shades.map((shade) => (
+                  <ShadeRow key={shade.id} shade={shade} t={t} onCall={onCall} />
+                ))}
+                {room.fans.map((fan) => (
+                  <FanRow key={fan.id} fan={fan} t={t} onCall={onCall} />
+                ))}
+              </div>
+            ),
+          },
+        ]
+      : []),
+    ...room.players.map((player) => ({
+      key: player.id,
+      height: 250,
+      content: <PlayerCard player={player} t={t} onCall={onCall} onVisit={onVisit} />,
+    })),
+    ...(room.openings.length > 0
+      ? [
+          {
+            key: "openings",
+            height: 32 + room.openings.length * 62,
+            content: (
+              <section aria-label={t.openings}>
+                <h2 className="mb-2 px-1.5 text-base font-semibold">{t.openings}</h2>
+                <ul className="flex flex-col gap-2.5">
+                  {room.openings.map((opening) => (
+                    <OpeningRow key={opening.id} opening={opening} t={t} />
+                  ))}
+                </ul>
+              </section>
+            ),
+          },
+        ]
+      : []),
+  ];
+  const chartsIn = (columns: number) => (
+    <Charts readings={room.readings} getHass={getHass} t={t} language={language} columns={Math.min(columns, charts)} />
+  );
+
+  const whole = blocksWith(1);
+  // Lights alone, or many of them, go in more columns.
+  const lists = Math.min(most, whole.length === 1 ? room.lights.length : Math.ceil(room.lights.length / 5));
+  const blocks = lists > 1 ? blocksWith(lists) : whole;
+  // One chart is a block like the others; more of them have a row below.
+  const beside = charts === 1 && blocks.length > 0 && blocks.length < most;
+  if (beside) blocks.push({ key: "charts", height: 270, content: chartsIn(1) });
+  const columns = Math.min(most, Math.max(1, blocks.length, charts));
+  const heights = blocks.map(({ height }) => height);
+
+  return (
+    <Sheet
+      title={name}
+      subtitle={degrees(room, language) && room.lights.length ? `${degrees(room, language)}. ${t.lights(on)}` : degrees(room, language) || (room.lights.length ? t.lights(on) : undefined)}
+      t={t}
+      onClose={onClose}
+      area={area}
+      columns={width >= 600 ? columns : undefined}
+    >
+      <div className={`grid items-start gap-5 empty:hidden ${COLUMNS[Math.min(columns, blocks.length)]}`}>
+        {spread(heights, columns).map((column, i) => (
+          <div key={i} className="flex min-w-0 flex-col gap-5">
+            {column.map((block) => (
+              <div key={blocks[block].key}>{blocks[block].content}</div>
             ))}
-          </ul>
-        </section>
-      )}
-      <Charts readings={room.readings} getHass={getHass} t={t} language={language} />
+          </div>
+        ))}
+      </div>
+      {!beside && chartsIn(columns)}
       {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
       {bare && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
       {onSetup && (!room.id || bare) && (

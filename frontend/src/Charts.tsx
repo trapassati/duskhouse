@@ -16,10 +16,14 @@ interface Props {
   getHass: () => Hass;
   t: Strings;
   language: string;
+  /** How many charts go side by side, from 1 to 3. */
+  columns?: number;
 }
 
+const SIDE = ["", "", "grid-cols-2", "grid-cols-3"];
+
 /** How the air of a room went, one chart for each measure. */
-export const Charts = memo(function Charts({ readings, getHass, t, language }: Props) {
+export const Charts = memo(function Charts({ readings, getHass, t, language, columns = 1 }: Props) {
   const [period, setPeriod] = useState<Period>("day");
   const shown = MEASURES.filter((measure) => readings[measure]);
   if (!shown.length) return null;
@@ -40,28 +44,34 @@ export const Charts = memo(function Charts({ readings, getHass, t, language }: P
           ))}
         </div>
       </div>
-      {shown.map((measure) => (
-        <Chart
-          key={`${measure} ${readings[measure]!.id}`}
-          measure={measure}
-          reading={readings[measure]!}
-          period={period}
-          getHass={getHass}
-          t={t}
-          language={language}
-        />
-      ))}
+      {/* Three in a row are lower, to fit under the controls on a tablet. */}
+      <div data-low={columns === 3 || undefined} className={`grid gap-x-5 gap-y-3 ${SIDE[columns]}`}>
+        {shown.map((measure, i) => (
+          <Chart
+            key={`${measure} ${readings[measure]!.id}`}
+            measure={measure}
+            reading={readings[measure]!}
+            period={period}
+            getHass={getHass}
+            t={t}
+            language={language}
+            // The last one fills its row.
+            wide={columns === 2 && shown.length % 2 === 1 && i === shown.length - 1}
+          />
+        ))}
+      </div>
     </section>
   );
 });
 
-interface ChartProps extends Omit<Props, "readings"> {
+interface ChartProps extends Omit<Props, "readings" | "columns"> {
   measure: Measure;
   reading: Reading;
   period: Period;
+  wide: boolean;
 }
 
-function Chart({ measure, reading, period, getHass, t, language }: ChartProps) {
+function Chart({ measure, reading, period, getHass, t, language, wide }: ChartProps) {
   const [read, setRead] = useState<{ period: Period; series: Series | "failed" } | null>(null);
   const { id, attribute, value } = reading;
   useEffect(() => {
@@ -85,7 +95,7 @@ function Chart({ measure, reading, period, getHass, t, language }: ChartProps) {
   const known = series && series !== "failed" ? series.values.filter((value) => value !== null) : [];
   const name = t.measures[measure];
   return (
-    <div className="rounded-[20px] bg-white/12 p-4">
+    <div className={`min-w-0 rounded-[20px] bg-white/12 p-4 in-data-low:py-3 ${wide ? "col-span-2" : ""}`}>
       <p className="flex items-baseline justify-between gap-3">
         <span className="text-base font-medium">{name}</span>
         <span className="text-xl font-semibold">{value === null ? t.unavailable : say(measure, value, language)}</span>
@@ -94,7 +104,7 @@ function Chart({ measure, reading, period, getHass, t, language }: ChartProps) {
         <Plot measure={measure} name={name} series={series} known={known} period={period} t={t} language={language} />
       ) : (
         // As tall as the chart, so that nothing moves when it comes.
-        <p className="grid h-[156px] place-items-center text-center text-[15px]">
+        <p className="grid h-[156px] in-data-low:h-[136px] place-items-center text-center text-[15px]">
           {series === null ? t.readingChart : series === "failed" ? t.chartFailed : t.chartEmpty}
         </p>
       )}
@@ -166,7 +176,7 @@ function Plot({ measure, name, series: { start, size, values }, known, period, t
   return (
     <>
       <p className="text-[15px]">{told}</p>
-      <div className="relative mt-3 pr-11">
+      <div className="relative mt-3 pr-11 in-data-low:mt-2">
         <div
           ref={plot}
           role="slider"
@@ -181,7 +191,7 @@ function Plot({ measure, name, series: { start, size, values }, known, period, t
           onPointerLeave={(event) => event.pointerType === "mouse" && setPicked(null)}
           onKeyDown={step}
           onBlur={() => setPicked(null)}
-          className="relative h-24 cursor-crosshair touch-pan-y rounded-sm select-none"
+          className="relative h-24 in-data-low:h-20 cursor-crosshair touch-pan-y rounded-sm select-none"
         >
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible" fill="none" strokeLinejoin="round" strokeLinecap="round">
             {[0, 100].map((edge) => (
@@ -202,7 +212,7 @@ function Plot({ measure, name, series: { start, size, values }, known, period, t
           )}
         </div>
         {[high, low].map((edge, i) => (
-          <span key={edge} aria-hidden="true" className={`absolute right-0 text-[13px] leading-4 ${i ? "top-[88px]" : "-top-2"}`}>
+          <span key={edge} aria-hidden="true" className={`absolute right-0 text-[13px] leading-4 ${i ? "top-[88px] in-data-low:top-[72px]" : "-top-2"}`}>
             {edge.toLocaleString(language)}
             {measure === "temperature" ? "°" : measure === "humidity" ? "%" : ""}
           </span>

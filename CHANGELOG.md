@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+
+Rooms make better use of tablets and computers.
+
+- A room opens in a large window in the middle: lights, climate, covers, music and windows side by side, and the charts in a row below. Rooms with little in them have a smaller window.
+- The number of columns follows the space: three on a computer or a tablet on its side, two on an upright tablet. On phones nothing changes.
+
 ## 0.13.0
 
 The sky of the coming hours.
