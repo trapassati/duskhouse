@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0
+
+Notifications on the phone.
+
+- **More > Notifications** lists the devices with the Home Assistant app: for each one, choose which alerts it gets, among dangers, stale air, windows open in bad weather, filters and batteries. Home Assistant sends them, also with Duskhouse closed. Nothing is sent until you choose.
+- Dangers are sent at once. An alarm, smoke, carbon monoxide and gas sound even when the phone is silent. The rest must last a while first, waits for the morning at night, and leaves the phone when it is over.
+- Each alert is sent once, also after a restart, and not to the devices of a person who has hidden it.
+- A button sends a test to a device.
+
 ## 0.19.0
 
 The real moon.

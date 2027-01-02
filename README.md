@@ -21,13 +21,13 @@
 - Each person chooses what the page shows, in which order, and the buttons of the bar.
 - Music: players with volume, tracks and source in their rooms, and what plays now above them.
 - Quick scenes for the night, for leaving and for coming back, with undo. Scenes and scripts of Home Assistant can sit beside them.
-- Alerts for smoke, gas, water leaks, stale air, windows open in the rain, dirty filters and low batteries, from the sensors you have.
+- Alerts for smoke, gas, water leaks, stale air, windows open in the rain, dirty filters and low batteries, from the sensors you have, and on your phones as notifications if you want.
 - Gates open from a panel with a drawing that moves. Cameras play live.
 - Rain, snow, storms, fog, wind, sun and clouds follow your weather service. The chimney smokes when it is cold.
 - On clear nights the moon is in the sky with its real phase, and the weather panel tells the next full and new moon. No other integration is needed.
 - The forecast is in the sky too: slide along the next 24 hours and the house shows the weather and the light of each.
 - One button makes Duskhouse the page that Home Assistant opens, on the computer and in the Companion app.
-- It finds rooms and lights by itself. Nothing leaves your Home Assistant.
+- It finds rooms and lights by itself. Nothing leaves your Home Assistant, except the notifications you choose, which travel like all those of the Companion app.
 
 ## Install
 
@@ -44,6 +44,8 @@ Duskhouse appears in the sidebar. The first time you open it, three short steps 
 Under **Settings > Devices & services > Duskhouse**, select **Configure** to change the gates, the weather service and an outdoor temperature sensor. A gate can be a cover, a lock, a button, a switch or a script; without one, no gate is shown. Without a choice, Duskhouse uses the first weather service it finds.
 
 A light belongs to the room of its area. If your areas are empty but your dashboard is in order, open **More > Rooms and devices**: Duskhouse reads the rooms from the dashboard, and after you confirm it writes them in the areas. A switch or a socket appears once you give it a room there. Duskhouse guesses whether it is a light or a socket, and you can change that in the same place; sockets have their own list in the room, and **Turn all off** leaves them alone. Lights without an area share one card and one window. Choose the order of the cards in **More > Order of the rooms**. A light hidden in Home Assistant is hidden here too. The temperature and humidity of a room come from the sensors chosen in its area. Without a choice, Duskhouse uses its thermostat and then a sensor in the room. Windows, doors, motion and presence appear in the room of their sensor.
+
+To get alerts on a phone, install the Companion app on it and open **More > Notifications**: choose what each device gets, and send it a test. They are written in the language set for Home Assistant.
 
 ## Italiano
 

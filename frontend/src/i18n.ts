@@ -2,6 +2,7 @@ import type { AlarmState, ArmMode } from "./alarms";
 import type { Presence } from "./people";
 import type { AlertKind } from "./alerts";
 import type { Condition } from "./model";
+import type { Topic } from "./notifications";
 import type { Part } from "./prefs";
 import type { GateKind } from "./gates";
 import type { SceneCount, SceneKind } from "./scenes";
@@ -209,6 +210,31 @@ const en = {
   noHaScenes: "The scenes and scripts you create in Home Assistant can be shown too.",
   showScene: (name: string) => `Show ${name} on the home page`,
   scenesNotSaved: "Not saved. If you have just updated Duskhouse, restart Home Assistant and try again.",
+  notifications: "Notifications",
+  notificationsHint:
+    "Choose which alerts reach each device, also when Duskhouse is closed. Nothing is sent until you choose something.",
+  topic: {
+    danger: "Dangers",
+    air: "Stale air",
+    window: "Windows",
+    filter: "Filters",
+    battery: "Batteries",
+  } satisfies Record<Topic, string>,
+  topicSays: {
+    danger: "alarm, smoke, carbon monoxide, gas and water leaks, at once. All but water leaks sound even when the phone is silent.",
+    air: "CO₂ above 1500 ppm for 10 minutes.",
+    window: "a window open for 5 minutes in the rain or snow.",
+    filter: "a filter of the ventilation to clean.",
+    battery: "the battery of a sensor at 15% or less.",
+  } satisfies Record<Topic, string>,
+  nightHint:
+    "From 22 to 8 only dangers are sent; the rest waits for the morning, if it is still true. What a person has hidden in Alerts does not reach their devices.",
+  sendTry: "Send a test",
+  tryPhone: (name: string) => `Send a test to ${name}`,
+  trySent: "Sent",
+  tryLost: "This device cannot be reached",
+  noPhones: "No device found. Install the Home Assistant app on the phone, sign in and allow notifications.",
+  notificationsNotFound: "The devices could not be read. If you have just updated Duskhouse, restart Home Assistant and try again.",
   alerts: "Alerts",
   alertCount: (n: number) => `${n} alerts`,
   alert: {
@@ -232,7 +258,7 @@ const en = {
           : "",
   noAlerts: "All is well at home.",
   alertsHint:
-    "You are told about an alarm that goes off, smoke, gas, water leaks, stale air, windows open in the rain or snow, filters to clean and low batteries, if you have sensors for them. They show only here: no notification is sent.",
+    "You are told about an alarm that goes off, smoke, gas, water leaks, stale air, windows open in the rain or snow, filters to clean and low batteries, if you have sensors for them. To get them on the phone too, open More > Notifications.",
   hideAlert: "Stop telling me",
   hiddenAlerts: "You are not told about",
   showAlert: "Tell me again",
@@ -590,6 +616,31 @@ const it: Strings = {
   noHaScenes: "Qui puoi mostrare anche le scene e gli script che crei in Home Assistant.",
   showScene: (name) => `Mostra ${name} nella home`,
   scenesNotSaved: "Non è stato salvato. Se hai appena aggiornato Duskhouse, riavvia Home Assistant e riprova.",
+  notifications: "Notifiche",
+  notificationsHint:
+    "Scegli quali avvisi arrivano su ogni dispositivo, anche con Duskhouse chiuso. Finché non scegli, non viene inviato nulla.",
+  topic: {
+    danger: "Pericoli",
+    air: "Aria viziata",
+    window: "Finestre",
+    filter: "Filtri",
+    battery: "Batterie",
+  },
+  topicSays: {
+    danger: "allarme, fumo, monossido di carbonio, gas e perdite d'acqua, subito. Tranne le perdite d'acqua, suonano anche con il telefono in silenzioso.",
+    air: "CO₂ sopra 1500 ppm per 10 minuti.",
+    window: "una finestra aperta da 5 minuti con pioggia o neve.",
+    filter: "un filtro della ventilazione da pulire.",
+    battery: "la batteria di un sensore al 15% o meno.",
+  },
+  nightHint:
+    "Dalle 22 alle 8 arrivano solo i pericoli; il resto aspetta il mattino, se è ancora vero. Quello che una persona ha nascosto in Avvisi non arriva sui suoi dispositivi.",
+  sendTry: "Invia una prova",
+  tryPhone: (name: string) => `Invia una prova a ${name}`,
+  trySent: "Inviata",
+  tryLost: "Questo dispositivo non è raggiungibile",
+  noPhones: "Nessun dispositivo trovato. Installa l'app Home Assistant sul telefono, accedi e consenti le notifiche.",
+  notificationsNotFound: "Non riesco a leggere i dispositivi. Se hai appena aggiornato Duskhouse, riavvia Home Assistant e riprova.",
   alerts: "Avvisi",
   alertCount: (n) => `${n} avvisi`,
   alert: {
@@ -613,7 +664,7 @@ const it: Strings = {
           : "",
   noAlerts: "In casa è tutto a posto.",
   alertsHint:
-    "Qui trovi l'allarme che suona, fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve, filtri da pulire e batterie scariche, se hai i sensori adatti. Gli avvisi si vedono solo qui: non arrivano notifiche.",
+    "Qui trovi l'allarme che suona, fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve, filtri da pulire e batterie scariche, se hai i sensori adatti. Per riceverli anche sul telefono apri Altro > Notifiche.",
   hideAlert: "Non avvisarmi più",
   hiddenAlerts: "Non ti avviso per",
   showAlert: "Avvisami di nuovo",

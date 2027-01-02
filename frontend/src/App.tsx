@@ -3,6 +3,7 @@ import { AlarmSheet, alarmSays, shieldOf } from "./AlarmSheet";
 import { alarmsOf } from "./alarms";
 import { alertsOf, canHide, hideAlert } from "./alerts";
 import { AlertsSheet } from "./AlertsSheet";
+import { NotificationsSheet } from "./NotificationsSheet";
 import { readOwnRooms, skipRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
@@ -65,7 +66,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "shades" | "alarm" | "people" | "weather" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "notifications" | "customize" | "music" | "shades" | "alarm" | "people" | "weather" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -518,6 +519,7 @@ export function App({ hass, narrow, config }: Props) {
           onOptions={hass.user?.is_admin ? openOptions : undefined}
           onCustomize={prefs && (() => deeper({ panel: "customize" }))}
           onAlerts={() => deeper({ panel: "alerts" })}
+          onNotifications={hass.user?.is_admin ? () => deeper({ panel: "notifications" }) : undefined}
           onRooms={hass.user?.is_admin ? () => deeper({ panel: "setup" }) : undefined}
           onWeather={forecaster ? () => deeper({ panel: "weather" }) : undefined}
           onMusic={rooms.some(({ players }) => players.length > 0) ? () => deeper({ panel: "music" }) : undefined}
@@ -575,6 +577,7 @@ export function App({ hass, narrow, config }: Props) {
           onClose={close}
         />
       )}
+      {open?.panel === "notifications" && <NotificationsSheet getHass={getHass} t={t} onClose={close} />}
       {open?.panel === "music" && <MusicSheet rooms={rooms} t={t} onCall={call} onVisit={visit} onClose={close} />}
       {open?.panel === "shades" && (
         <ShadesSheet rooms={rooms} nameOf={(room) => roomName(room, t)} t={t} onCall={call} onClose={close} />

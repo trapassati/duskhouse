@@ -15,6 +15,7 @@ interface Props {
   onOptions?: () => void;
   onCustomize?: () => void;
   onAlerts: () => void;
+  onNotifications?: () => void;
   onMusic?: () => void;
   onWeather?: () => void;
   onShades?: () => void;
@@ -25,7 +26,7 @@ interface Props {
   onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onWeather, onMusic, onShades, onAlarm, onRooms, onScenes, onOrder, onGuide }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onNotifications, onWeather, onMusic, onShades, onAlarm, onRooms, onScenes, onOrder, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
@@ -33,6 +34,7 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustom
   const entries: [string, (() => void) | undefined][] = [
     [t.customize, onCustomize],
     [t.alerts, onAlerts],
+    [t.notifications, onNotifications],
     [t.weather, onWeather],
     [t.music, onMusic],
     [t.shades, onShades],

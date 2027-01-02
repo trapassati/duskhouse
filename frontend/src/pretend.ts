@@ -65,6 +65,12 @@ function pretendForecast(hourly: boolean) {
 }
 
 /** A pretend home, for development and tests. No real device is involved. */
+const pretendPhones = [
+  { id: "one", name: "Anna's phone", groups: ["danger", "air"] },
+  { id: "two", name: "Marco's phone", groups: ["danger"] },
+  { id: "three", name: "Living room tablet", groups: [] as string[] },
+];
+
 export function pretendHome(language = "en", onChange?: (hass: Hass) => void): Hass {
   const states: Record<string, EntityState> = {};
   const entities: Record<string, EntityEntry> = {};
@@ -203,6 +209,12 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
       if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
       if (message.type === "duskhouse/scenes/get") return (stored.scenes ?? null) as T;
       if (message.type === "duskhouse/scenes/save") return (stored.scenes = message.config) as T;
+      if (message.type === "duskhouse/notifications/get") return (stored.phones ?? pretendPhones) as T;
+      if (message.type === "duskhouse/notifications/save") {
+        const phones = (stored.phones ?? pretendPhones) as typeof pretendPhones;
+        return (stored.phones = phones.map((phone) => (phone.id === message.phone ? { ...phone, groups: message.groups } : phone))) as T;
+      }
+      if (message.type === "duskhouse/notifications/test") return null as T;
       if (message.type === "duskhouse/gates/save") return null as T;
       if (message.type === "duskhouse/rooms/save") return (stored.rooms = message.config) as T;
       if (message.type === "config/entity_registry/list") return Object.values(hass.entities).map((entry) => ({ original_name: "Light", ...entry })) as never;
