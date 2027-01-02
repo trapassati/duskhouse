@@ -20,7 +20,7 @@ const en = {
   noRoomHint: "These devices have no room yet. Choose one and they move there.",
   noLights: "There is nothing to control in this room.",
   roomSetup: "Rooms and devices",
-  roomSetupHint: "Check the room of every device. Saving writes the rooms in the areas of Home Assistant, which voice and automations use too. A wall switch can be shown as a light: give it a room. Windows and doors with a sensor show in theirs.",
+  roomSetupHint: "Check the room of every device. Saving writes the rooms in the areas of Home Assistant, which voice and automations use too. Switches and sockets show once they have a room. Duskhouse guesses whether each is a light or a socket: change it if it is wrong. Sockets are not counted among the lights, nor turned off with them. Windows and doors with a sensor show in theirs.",
   newRoom: "New room…",
   newRoomName: "Name of the new room",
   addRoom: "Add",
@@ -34,7 +34,10 @@ const en = {
   roomFor: (name: string) => `Room of ${name}`,
   notShown: "Do not show",
   notShownCount: (n: number) => `Not shown: ${n}`,
-  switchAsLight: "Switch, shown as a light",
+  shownAs: "Shown as",
+  shownAsOf: (name: string) => `What ${name} is shown as`,
+  onOffKinds: { light: "Light", plug: "Socket" },
+  plugs: "Sockets",
   roomWas: (name: string) => `Now: ${name}`,
   saveRooms: (n: number) => (n === 0 ? "Nothing to save" : n === 1 ? "Save 1 change" : `Save ${n} changes`),
   undoRooms: "Undo the last change",
@@ -179,7 +182,7 @@ const en = {
   browseMedia: "Choose what to play",
   scenes: "Quick scenes",
   scene: { night: "Night", away: "Leaving home", home: "Back home" } satisfies Record<SceneKind, string>,
-  sceneDone: (name: string, { lightsOff: off, lightsOn: on, climates, players, fans, shades }: SceneCount) => {
+  sceneDone: (name: string, { lightsOff: off, lightsOn: on, climates, players, fans, shades, plugs }: SceneCount) => {
     const lights = (n: number) => (n === 1 ? "1 light" : `${n} lights`);
     const parts = [
       off && `${lights(off)} turned off`,
@@ -188,6 +191,7 @@ const en = {
       players && (players === 1 ? "1 player turned off" : `${players} players turned off`),
       fans && (fans === 1 ? "1 fan turned off" : `${fans} fans turned off`),
       shades && (shades === 1 ? "1 shutter or blind moved" : `${shades} shutters and blinds moved`),
+      plugs && (plugs === 1 ? "1 socket switched" : `${plugs} sockets switched`),
     ].filter(Boolean);
     return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: nothing to change`;
   },
@@ -377,7 +381,7 @@ const it: Strings = {
   noRoomHint: "Questi dispositivi non hanno ancora una stanza. Sceglila e passeranno lì.",
   noLights: "In questa stanza non c'è nulla da comandare.",
   roomSetup: "Stanze e dispositivi",
-  roomSetupHint: "Controlla la stanza di ogni dispositivo. Salvando, le stanze vengono scritte nelle aree di Home Assistant, usate anche da voce e automazioni. Un interruttore a muro può comparire come luce: dagli una stanza. Le finestre e le porte con un sensore si vedono nella loro.",
+  roomSetupHint: "Controlla la stanza di ogni dispositivo. Salvando, le stanze vengono scritte nelle aree di Home Assistant, usate anche da voce e automazioni. Gli interruttori e le prese compaiono quando hanno una stanza. Duskhouse intuisce se sono luci o prese: se sbaglia, cambialo. Le prese non si contano tra le luci e non si spengono con loro. Le finestre e le porte con un sensore si vedono nella loro.",
   newRoom: "Nuova stanza…",
   newRoomName: "Nome della nuova stanza",
   addRoom: "Aggiungi",
@@ -391,7 +395,10 @@ const it: Strings = {
   roomFor: (name) => `Stanza di ${name}`,
   notShown: "Non mostrare",
   notShownCount: (n) => `Non mostrati: ${n}`,
-  switchAsLight: "Interruttore, mostrato come luce",
+  shownAs: "Mostrato come",
+  shownAsOf: (name) => `Come mostrare ${name}`,
+  onOffKinds: { light: "Luce", plug: "Presa" },
+  plugs: "Prese",
   roomWas: (name) => `Ora: ${name}`,
   saveRooms: (n) => (n === 0 ? "Nulla da salvare" : n === 1 ? "Salva 1 modifica" : `Salva ${n} modifiche`),
   undoRooms: "Annulla l'ultima modifica",
@@ -539,7 +546,7 @@ const it: Strings = {
   browseMedia: "Scegli che cosa ascoltare",
   scenes: "Scene rapide",
   scene: { night: "Notte", away: "Esco di casa", home: "Sono a casa" },
-  sceneDone: (name, { lightsOff: off, lightsOn: on, climates, players, fans, shades }) => {
+  sceneDone: (name, { lightsOff: off, lightsOn: on, climates, players, fans, shades, plugs }) => {
     const parts = [
       off && (off === 1 ? "1 luce spenta" : `${off} luci spente`),
       on && (on === 1 ? "1 luce accesa" : `${on} luci accese`),
@@ -547,6 +554,7 @@ const it: Strings = {
       players && (players === 1 ? "1 lettore spento" : `${players} lettori spenti`),
       fans && (fans === 1 ? "1 ventilatore spento" : `${fans} ventilatori spenti`),
       shades && (shades === 1 ? "1 tapparella o tenda mossa" : `${shades} tapparelle e tende mosse`),
+      plugs && (plugs === 1 ? "1 presa cambiata" : `${plugs} prese cambiate`),
     ].filter(Boolean);
     return parts.length ? `${name}: ${parts.join(", ")}` : `${name}: niente da cambiare`;
   },

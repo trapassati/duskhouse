@@ -1,6 +1,7 @@
 import { climateOf, setsTemperature, type Climate } from "./climate";
 import { fanOf, type FanDevice } from "./fans";
 import { playerOf, type Player } from "./players";
+import { kindOf, plugOf, type OnOffKind, type Plug } from "./plugs";
 import { WARM, type Glow } from "./model";
 import { readingsOf, type Readings } from "./readings";
 import { isShade, shadeOf, type Shade } from "./shades";
@@ -36,6 +37,7 @@ export interface Room {
   icon: string | null;
   temperature: number | null;
   lights: Light[];
+  plugs: Plug[];
   climates: Climate[];
   players: Player[];
   shades: Shade[];
@@ -49,8 +51,10 @@ export interface Room {
 export interface OwnRooms {
   /** An area, for a device without a registry entry; "" for no room; null to hide it. */
   entities: Record<string, string | null>;
-  /** The switches that turn on a light, such as those on the wall. Missing until someone was asked. */
+  /** The switches that are shown, such as those on the wall. Missing until someone was asked. */
   lights?: string[];
+  /** Whether something is a light or a socket, where the guess is wrong. */
+  kinds?: Record<string, OnOffKind>;
   /** The areas in the order of their cards; the others follow. */
   order?: string[];
   /** The areas from before the last change. */
@@ -123,7 +127,7 @@ export function areaOf(hass: Hass, id: string): string {
 
 /**
  * The room of a device: what was set here, or else its area. Null is for those
- * not shown, as are the switches that nobody said turn on a light.
+ * not shown, as are the switches that nobody gave a room.
  */
 export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string): string | null {
   if (isSwitch(id) && !own?.lights?.includes(id)) return null;
@@ -140,6 +144,7 @@ export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string)
  */
 export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = []): Room[] {
   const lights = new Map<string, EntityState[]>();
+  const plugs = new Map<string, EntityState[]>();
   const climates = new Map<string, EntityState[]>();
   const players = new Map<string, EntityState[]>();
   const openings = new Map<string, EntityState[]>();
@@ -155,7 +160,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
   for (const state of placeable(hass)) {
     const id = state.entity_id;
     if (gates.includes(id)) continue;
-    const kind = kinds[id.split(".")[0]] ?? lights;
+    const kind = kinds[id.split(".")[0]] ?? (kindOf(state, own?.kinds) === "plug" ? plugs : lights);
     const key = roomOf(hass, own, id);
     // Players come and go, and many are never given a room: those would only be in the way.
     if (kind === players && key === "" && ["unavailable", "unknown"].includes(state.state)) continue;
@@ -184,6 +189,9 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
       lights: (lights.get(id) ?? [])
         .filter((state) => !isGroup(state))
         .map(lightOf)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
+      plugs: (plugs.get(id) ?? [])
+        .map(plugOf)
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
       climates: climate.map((state) => climateOf(hass, state)),
       players: (players.get(id) ?? [])
@@ -226,8 +234,8 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
 }
 
 /** How many devices of a room can be controlled. */
-export const controlsOf = ({ lights, climates, players, shades, fans }: Room): number =>
-  lights.length + climates.length + players.length + shades.length + fans.length;
+export const controlsOf = ({ lights, plugs, climates, players, shades, fans }: Room): number =>
+  lights.length + plugs.length + climates.length + players.length + shades.length + fans.length;
 
 /** The brightness of some lights together: dimmable ones decide, if any is on. */
 export function levelOf(lights: Light[]): number {

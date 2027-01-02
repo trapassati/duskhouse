@@ -5,7 +5,7 @@ import { Columns, type Block } from "./Blocks";
 import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
 import { runsOf, useMost } from "./columns";
-import { FanRow, ShadeRow } from "./DeviceRows";
+import { FanRow, PlugRow, ShadeRow } from "./DeviceRows";
 import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
@@ -304,6 +304,24 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
         </>
       ),
     })),
+    ...(room.plugs.length > 0
+      ? [
+          {
+            key: "plugs",
+            height: 32 + room.plugs.length * 70,
+            content: (
+              <section aria-label={t.plugs}>
+                <h2 className="mb-2 px-1.5 text-base font-semibold">{t.plugs}</h2>
+                <ul className="flex flex-col gap-2.5">
+                  {room.plugs.map((plug) => (
+                    <PlugRow key={plug.id} plug={plug} t={t} onCall={onCall} />
+                  ))}
+                </ul>
+              </section>
+            ),
+          },
+        ]
+      : []),
     ...room.climates.map((climate, i) => ({
       key: climate.id,
       height: climate.kind === "thermostat" ? 180 : 330,

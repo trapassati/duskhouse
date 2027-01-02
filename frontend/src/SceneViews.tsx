@@ -111,7 +111,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
     const row = (device: Device) => {
       const want = wantOf(config, kind, device);
       const choices =
-        "dims" in device
+        "dims" in device || device.kind === "plug"
           ? [
               ["leave", t.sceneLeave],
               ["off", t.sceneOff],
@@ -155,7 +155,7 @@ export function SceneSetup({ config: saved, rooms, others, t, onSave, onClose }:
         {failure}
         <p className="px-1.5 text-[15px]">{t.sceneHint}</p>
         {rooms.map((room) => {
-          const rows = [...room.lights, ...room.climates, ...room.shades, ...room.fans, ...room.players].map(row).filter(Boolean);
+          const rows = [...room.lights, ...room.plugs, ...room.climates, ...room.shades, ...room.fans, ...room.players].map(row).filter(Boolean);
           return (
             rows.length > 0 && (
               <section key={room.id}>

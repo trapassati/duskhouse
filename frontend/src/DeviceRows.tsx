@@ -5,8 +5,10 @@ import { Columns } from "./Blocks";
 import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
+import { plugCall, type Plug } from "./plugs";
 import type { Call, Room } from "./rooms";
 import { Sheet } from "./Sheet";
+import { Switch } from "./Switch";
 import { allShades, moveShade, shadeCall, tiltShade, type Shade } from "./shades";
 
 interface SliderProps {
@@ -62,6 +64,7 @@ interface RowProps {
   onCall: (calls: Call[]) => void;
 }
 
+const PLUG = "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4";
 const ARROWS = { open: "M6 15l6-6 6 6", stop: "M7 7h10v10H7z", close: "M6 9l6 6 6-6" };
 
 export function ShadeRow({ shade, t, onCall }: RowProps & { shade: Shade }) {
@@ -105,6 +108,27 @@ export function ShadeRow({ shade, t, onCall }: RowProps & { shade: Shade }) {
         </>
       )}
     </section>
+  );
+}
+
+/** What is only turned on and off, and is no light. */
+export function PlugRow({ plug: { id, name, available, on: isOn }, t, onCall }: RowProps & { plug: Plug }) {
+  const [on, setOn] = useWanted(isOn);
+  return (
+    <li className="flex min-h-15 items-center gap-3 rounded-[20px] bg-white/12 pr-2 pl-5">
+      <Icon path={PLUG} size={23} />
+      <span className="min-w-0 flex-1 py-2 text-base font-semibold [overflow-wrap:anywhere]">{name}</span>
+      <span className="text-[15px]">{!available ? t.unavailable : on ? t.on : t.off}</span>
+      <Switch
+        label={name}
+        on={on}
+        disabled={!available}
+        onClick={() => {
+          setOn(!on);
+          onCall([plugCall(id, !on)]);
+        }}
+      />
+    </li>
   );
 }
 

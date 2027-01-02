@@ -9,7 +9,7 @@ import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
 import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
-import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
+import { likelySwitches, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
 import { insist } from "./insist";
 import { barOf, barWith, changePrefs, mergeHome, orderOf, readPrefs } from "./prefs";
@@ -244,9 +244,36 @@ describe("switches that turn on a light", () => {
     return hass;
   };
 
-  it("proposes relays and sockets named as lights, never settings or other sockets", () => {
+  it("proposes relays and sockets, never settings", () => {
     const hass = home();
-    expect(likelyLights(hass, Object.keys(hass.states))).toEqual(["switch.bathroom", "switch.garland"]);
+    expect(likelySwitches(hass, Object.keys(hass.states))).toEqual(["switch.bathroom", "switch.plug", "switch.garland"]);
+  });
+
+  it("keeps sockets apart from the lights, unless someone says otherwise", () => {
+    const hass = home();
+    hass.states["light.pump"] = { entity_id: "light.pump", state: "on", attributes: { supported_color_modes: ["onoff"] } };
+    const lights = ["switch.plug", "switch.garland"];
+    const where = Object.fromEntries([...lights, "light.pump"].map((id) => [id, "bathroom"]));
+    const ids = (kinds?: OwnRooms["kinds"]) => {
+      const room = roomsOf(hass, { entities: where, lights, kinds }).find(({ id }) => id === "bathroom")!;
+      return [room.lights.map(({ id }) => id), room.plugs.map(({ id }) => id)];
+    };
+    expect(ids()).toEqual([["switch.garland", "light.pump"], ["switch.plug"]]);
+    expect(ids({ "switch.plug": "light", "switch.garland": "plug", "light.pump": "plug" })).toEqual([["switch.plug"], ["switch.garland", "light.pump"]]);
+    const rooms = roomsOf(hass, { entities: where, lights });
+    expect(planScene({}, "away", rooms).calls.flatMap((call) => call.ids)).not.toContain("switch.plug");
+    const plan = planScene({ wants: { away: { "switch.plug": "off" } } }, "away", rooms);
+    expect(plan.plugs).toBe(1);
+    expect(plan.undo).toContainEqual({ service: "turn_on", data: {}, ids: ["switch.plug"] });
+  });
+
+  it("saves what a switch is shown as, and keeps the last change to undo", async () => {
+    const hass = home();
+    const undo = { entities: { "light.desk": null }, devices: {}, own: {} };
+    let kept: OwnRooms | undefined;
+    const own: OwnRooms = { entities: {}, lights: ["switch.plug"], undo };
+    await saveRooms(hass, own, { "switch.plug": "" }, {}, (next) => (kept = next), { "switch.plug": "light" });
+    expect(kept).toEqual({ ...own, kinds: { "switch.plug": "light" } });
   });
 
   it("never takes the switch of an amplifier for a light, even once chosen", () => {

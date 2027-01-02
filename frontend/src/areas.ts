@@ -1,4 +1,5 @@
 import { areaOf, isSwitch, roomOf, type OwnRooms } from "./rooms";
+import type { OnOffKind } from "./plugs";
 import type { Hass } from "./types";
 
 /** Null when nobody set the rooms yet. */
@@ -88,7 +89,16 @@ export async function saveRooms(
   wanted: Areas,
   newRooms: Record<string, { name: string }>,
   onKept: (own: OwnRooms) => void,
+  kinds: Record<string, OnOffKind> = own?.kinds ?? {},
 ): Promise<void> {
+  const shownAs = Object.keys(kinds).length > 0 && { kinds };
+  // Without a move there is nothing to write in the areas, and the last change can still be undone.
+  if (own && Object.entries(wanted).every(([id, room]) => room === roomOf(hass, own, id))) {
+    const { kinds: _, ...others } = own;
+    const next = { ...others, ...shownAs };
+    await keep(hass, next);
+    return onKept(next);
+  }
   const created: Record<string, string> = {};
   for (const room of new Set(Object.values(wanted))) {
     if (!room || !newRooms[room]) continue;
@@ -113,6 +123,7 @@ export async function saveRooms(
   const next: OwnRooms = {
     entities: plan.own,
     lights: plan.lights,
+    ...shownAs,
     ...(own?.order && { order: own.order }),
     undo: {
       entities: before(Object.keys(plan.entities), hass.entities),
@@ -133,6 +144,7 @@ export async function undoRooms(hass: Hass, own: OwnRooms, onKept: (own: OwnRoom
   const next = {
     entities: own.undo.own,
     lights: own.undo.lights ?? [],
+    ...(own.kinds && { kinds: own.kinds }),
     ...(own.order && { order: own.order }),
   };
   await keep(hass, next);

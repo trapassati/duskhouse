@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+Sockets are no longer lights.
+
+- Sockets have their own list in their room, with a switch for each. They are not counted among the lights, do not light the house, and **Turn all off** and the scenes leave them alone. A scene can still switch one if you choose it.
+- Duskhouse recognises the sockets by itself, and takes one for a light only if its name says so, such as "Garden lights". Where it is wrong, choose **Light** or **Socket** in **More > Rooms and devices**. This works for every switch, and for the lights that are only turned on and off.
+
 ## 0.16.1
 
 A review of all the code.

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveRooms, undoRooms } from "./areas";
-import { likelyLights, plain, readDashboards, roomsFrom, type Dashboard } from "./dashboard";
+import { likelySwitches, plain, readDashboards, roomsFrom, type Dashboard } from "./dashboard";
 import type { Strings } from "./i18n";
+import { canBePlug, guessKind, kindOf, type OnOffKind } from "./plugs";
 import { isSwitch, placeable, roomOf, type OwnRooms } from "./rooms";
 import { Sheet } from "./Sheet";
 import type { Hass } from "./types";
@@ -36,6 +37,9 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(devices.map(({ id }): [string, string | null] => [id, roomOf(hass, own, id)])),
   );
+  const [kinds, setKinds] = useState<Record<string, OnOffKind>>(own?.kinds ?? {});
+  const wasKind = (id: string) => kindOf(hass.states[id] ?? { entity_id: id, state: "", attributes: {} }, own?.kinds);
+  const isKind = (id: string) => kindOf(hass.states[id] ?? { entity_id: id, state: "", attributes: {} }, kinds);
   /** The device whose new room is being named. */
   const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
   const [message, setMessage] = useState<string>();
@@ -46,7 +50,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
   const titleOf = (dashboard: Dashboard) => dashboard.title ?? t.mainDashboard;
   const readFrom = (dashboard: Dashboard, onlySwitches = false): number => {
     const ids = devices.map(({ id }) => id);
-    const switches = likelyLights(hass, ids);
+    const switches = likelySwitches(hass, ids);
     const readable = onlySwitches ? switches : [...ids.filter((id) => !isSwitch(id)), ...switches];
     const found = roomsFrom(dashboard.config, readable, hass);
     const count = Object.keys(found.entities).length;
@@ -86,7 +90,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
     setDraft((before) => ({ ...before, [naming.id]: room }));
     setNaming(null);
   };
-  const changed = devices.filter(({ id }) => draft[id] !== roomOf(hass, own, id)).length;
+  const changed = devices.filter(({ id }) => draft[id] !== roomOf(hass, own, id) || (draft[id] !== null && isKind(id) !== wasKind(id))).length;
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -143,7 +147,6 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
               <li key={id} className="flex min-h-14 flex-wrap items-center gap-3 rounded-[20px] bg-white/12 py-1.5 pr-1.5 pl-4">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span className="block text-base font-medium">{name}</span>
-                  {isSwitch(id) && room !== null && <span className="block text-sm">{t.switchAsLight}</span>}
                   {room !== roomOf(hass, own, id) && (
                     <span className="block text-sm">{t.roomWas(nowIn(roomOf(hass, own, id)))}</span>
                   )}
@@ -172,6 +175,27 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
                     {t.newRoom}
                   </option>
                 </select>
+                {room !== null && hass.states[id] && canBePlug(hass.states[id]) && (
+                  <label className="flex w-full items-center gap-3 text-[15px]">
+                    <span className="min-w-0 flex-1">{t.shownAs}</span>
+                    <select
+                      aria-label={t.shownAsOf(name)}
+                      value={isKind(id)}
+                      onChange={({ target: { value } }) =>
+                        setKinds(({ [id]: _, ...others }) =>
+                          value === guessKind(hass.states[id]) ? others : { ...others, [id]: value as OnOffKind },
+                        )
+                      }
+                      className="h-11 w-36 shrink-0 rounded-2xl bg-[#100f3c]/50 px-3 text-base text-white"
+                    >
+                      {(["light", "plug"] as const).map((kind) => (
+                        <option key={kind} value={kind} className="bg-white text-ink">
+                          {t.onOffKinds[kind]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {naming?.id === id && (
                   <form
                     className="flex w-full gap-2 pb-1"
@@ -203,7 +227,7 @@ export function RoomSetup({ hass, own, gates, t, onKept, onClose, step }: Props)
         <button
           disabled={busy || !dashboards || (changed === 0 && !step)}
           onClick={() =>
-            changed === 0 ? step?.onNext() : attempt(() => saveRooms(hass, own, draft, newRooms, onKept))
+            changed === 0 ? step?.onNext() : attempt(() => saveRooms(hass, own, draft, newRooms, onKept, kinds))
           }
           className="min-h-14 flex-1 rounded-[20px] bg-white text-base font-semibold text-ink shadow-lg disabled:bg-white/60"
         >
