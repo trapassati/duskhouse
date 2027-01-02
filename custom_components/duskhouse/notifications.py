@@ -5,6 +5,7 @@ The app shows the same alerts (frontend/src/alerts.ts): keep the limits equal.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -50,10 +51,11 @@ DATA_NOTIFIER = f"{DOMAIN}_notifier"
 GROUPS = {
     "danger": ("intrusion", "smoke", "monoxide", "gas", "water"),
     "air": ("air",),
-    "window": ("window",),
+    "window": ("window", "heat"),
     "filter": ("filter",),
     "battery": ("battery",),
 }
+GROUP_OF = {kind: group for group, kinds in GROUPS.items() for kind in kinds}
 DANGERS = GROUPS["danger"]
 # These sound even when the phone is silent.
 CRITICAL = ("intrusion", "smoke", "monoxide", "gas")
@@ -68,6 +70,7 @@ SCAN = timedelta(minutes=1)
 LASTS = {
     "air": timedelta(minutes=10),
     "window": timedelta(minutes=5),
+    "heat": timedelta(minutes=5),
     "filter": timedelta(minutes=10),
     "battery": timedelta(hours=1),
 }
@@ -183,7 +186,43 @@ class Notifier:
             )
         return weather is not None and weather.state in WET
 
-    def _kind(self, state: State, wet: bool) -> str | None:
+    def _area_id(self, entity_id: str) -> str | None:
+        """Return the room of a device."""
+        entry = er.async_get(self.hass).async_get(entity_id)
+        if entry is None:
+            return None
+        if entry.area_id or entry.device_id is None:
+            return entry.area_id
+        device = dr.async_get(self.hass).async_get(entry.device_id)
+        return device.area_id if device else None
+
+    def _heated(self) -> set[str]:
+        """Return the rooms that a thermostat warms now."""
+        rooms = set()
+        for state in self.hass.states.async_all("climate"):
+            # One that does not say what it does is judged by its temperatures.
+            if (action := state.attributes.get("hvac_action")) is not None:
+                heats = action in ("heating", "preheating")
+            else:
+                now = state.attributes.get("current_temperature")
+                target = state.attributes.get("temperature")
+                heats = (
+                    state.state == "heat"
+                    and now is not None
+                    and target is not None
+                    and now < target
+                )
+            if (
+                heats
+                and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+                and (area_id := self._area_id(state.entity_id))
+            ):
+                rooms.add(area_id)
+        return rooms
+
+    def _kind(
+        self, state: State, wet: bool, heated: Collection[str] = ()
+    ) -> str | None:
         """Return what a device warns of now, if anything."""
         entry = er.async_get(self.hass).async_get(state.entity_id)
         if entry and entry.hidden_by:
@@ -192,7 +231,12 @@ class Notifier:
         before = self.told.get(state.entity_id)
         if state.domain == "binary_sensor":
             kind = ON.get(device_class) if state.state == STATE_ON else None
-            return None if kind == "window" and not wet else kind
+            if kind != "window" or wet:
+                return kind
+            # Thermostats pause often: what was told lasts until the window closes.
+            if before == "heat" or (heated and self._area_id(state.entity_id) in heated):
+                return "heat"
+            return None
         if state.domain == "alarm_control_panel":
             return "intrusion" if state.state == "triggered" else None
         if (
@@ -233,6 +277,7 @@ class Notifier:
     def _find(self) -> dict[str, str]:
         """Return the alerts that are on, by device."""
         wet = self._wet()
+        heated = self._heated()
         found: dict[str, str] = {}
         for state in self.hass.states.async_all(
             ("binary_sensor", "sensor", "alarm_control_panel")
@@ -243,7 +288,7 @@ class Notifier:
                 if entity_id in self.told:
                     found[entity_id] = self.told[entity_id]
                 continue
-            kind = self._kind(state, wet)
+            kind = self._kind(state, wet, heated)
             if kind and not (kind == "battery" and self._recharges(entity_id)):
                 found[entity_id] = kind
         return found
@@ -256,7 +301,7 @@ class Notifier:
             if entry and entry.device_id
             else None
         )
-        area_id = (entry and entry.area_id) or (device and device.area_id)
+        area_id = self._area_id(entity_id)
         area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
         state = self.hass.states.get(entity_id)
         name = (device and (device.name_by_user or device.name)) or (
@@ -310,18 +355,17 @@ class Notifier:
             await self._async_tell(kind, entity_ids)
         # A danger that is over stays on the phone: someone may not have seen it.
         for kind in over - set(self.told.values()) - set(DANGERS):
-            for phone, groups in self.phones.items():
-                if kind in groups:
+            for phone, groups in list(self.phones.items()):
+                if GROUP_OF[kind] in groups:
                     await self._async_send(
                         phone, "clear_notification", None, {"tag": f"{DOMAIN}_{kind}"}
                     )
 
     async def _async_tell(self, kind: str, new: list[str]) -> None:
         """Tell the phones that want it, leaving out what their person hid."""
-        group = next(group for group, kinds in GROUPS.items() if kind in kinds)
         everything = [entity_id for entity_id, told in self.told.items() if told == kind]
         for phone, groups in list(self.phones.items()):
-            if group not in groups:
+            if GROUP_OF[kind] not in groups:
                 continue
             hidden = () if kind in CRITICAL else await self._async_hidden(phone)
             if all(entity_id in hidden for entity_id in new):

@@ -4,6 +4,7 @@ import { AlertPill, look } from "./AlertsSheet";
 import { Columns, type Block } from "./Blocks";
 import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
+import { heats } from "./climate";
 import { runsOf, useMost } from "./columns";
 import { FanRow, PlugRow, ShadeRow } from "./DeviceRows";
 import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
@@ -19,6 +20,7 @@ export const BULB =
 const WINDOW = { open: "M4 4h16v15H4zM4 4l6 3.5v14L4 19M20 4l-6 3.5v14l6-2.5", closed: "M5 3h14v18H5zM12 3v18M5 12h14" };
 const DOOR = { open: "M5 21V3h8M5 21h8M13 3l6 2.5V21l-6-1.5zM15.8 12v1.5", closed: "M6 21V3h12v18M3 21h18M14.8 12v1.5" };
 const WALKER = "M14.5 4a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0M12.5 8.5l-1.2 6 3.2 2.5 1 4.5M11.3 14.5L8 21M12.5 8.5L8.5 10.5 7.5 13.5M12.5 8.5l2.5 3 3 .8";
+const FLAME = "M12 3c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 1-3.5 2.3-4.5.2 1.5.9 2.3 1.7 2.5C10 8.5 10.5 5 12 3z";
 const HOME = "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5";
 /** For areas without an icon of their own, a guess from the name. */
 const GUESSES: [RegExp, string][] = [
@@ -78,6 +80,7 @@ export const Rooms = memo(function Rooms({ rooms, empty, chosen, alerts, onAlert
             room={room}
             lights={cardLights(room, chosen)}
             alert={alerts.find((alert) => alert.room === room.id && room.id !== "")}
+            wastes={alerts.some((alert) => alert.kind === "heat" && alert.room === room.id)}
             t={t}
             language={language}
             onCall={onCall}
@@ -94,10 +97,12 @@ interface CardProps extends Pick<ListProps, "t" | "language" | "onCall" | "onOpe
   /** Those that the card shows and switches. */
   lights: Light[];
   alert?: Alert;
+  /** A window is open while it is heated. */
+  wastes: boolean;
 }
 
 /** The icon switches the lights, a drag dims them, and a tap anywhere else opens the room. */
-function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProps) {
+function RoomCard({ room, lights, alert, wastes, t, language, onCall, onOpen }: CardProps) {
   const card = useRef<HTMLDivElement>(null);
   const { shown, dragging, wasDrag, drag, control } = useDimmer(lights, onCall, card);
   const name = roomName(room, t);
@@ -130,7 +135,7 @@ function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProp
     <div ref={card} className="relative h-[118px] overflow-hidden @min-[900px]:h-[104px] rounded-[24px] border border-white/24 bg-white/14">
       <Level shown={shown} dragging={dragging} />
       <button
-        aria-label={[t.open(name), open && t.somethingOpen, moving && t.someoneThere, others && t.othersOn].filter(Boolean).join(", ")}
+        aria-label={[t.open(name), open && t.somethingOpen, moving && t.someoneThere, alert && t.alert[alert.kind], wastes && alert?.kind !== "heat" && t.alert.heat, others && t.othersOn].filter(Boolean).join(", ")}
         {...drag}
         onClick={() => wasDrag() || onOpen(room.id)}
         className={`absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px] @min-[900px]:pb-2.5 ${DRAGGABLE}`}
@@ -142,7 +147,14 @@ function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProp
         <span className="flex items-baseline justify-between gap-2">
           <span className="truncate text-[17px] font-medium">{name}</span>
           <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
-            {open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />}
+            {wastes ? (
+              <span className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-shadow-none ${look(false)}`}>
+                <Icon path={WINDOW.open} size={17} />
+                <Icon path={FLAME} size={17} />
+              </span>
+            ) : (
+              open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />
+            )}
             {moving && <Icon path={WALKER} size={18} />}
             {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
             {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
@@ -395,6 +407,9 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
                     <OpeningRow key={opening.id} opening={opening} t={t} />
                   ))}
                 </ul>
+                {room.climates.some(heats) && room.openings.some(({ id, open }) => open && getHass().states[id]?.attributes.device_class === "window") && (
+                  <p className="mt-2 px-1.5 text-[15px] font-semibold">{t.alertSays("heat", null)}</p>
+                )}
               </section>
             ),
           },

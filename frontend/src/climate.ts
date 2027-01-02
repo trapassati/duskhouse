@@ -129,6 +129,14 @@ export function climateOf(hass: Hass, state: EntityState): Climate {
   };
 }
 
+/** Whether it warms the room now; one that does not say what it does is judged by its temperatures. */
+export const heats = (climate: Climate): boolean =>
+  climate.kind === "thermostat" &&
+  climate.available &&
+  (climate.action !== null
+    ? climate.action === "heating" || climate.action === "preheating"
+    : climate.mode === "heat" && climate.current !== null && climate.target !== null && climate.current < climate.target);
+
 /** The next target, on the steps the thermostat knows and within its limits. */
 export function stepped({ min, max, step }: Thermostat, target: number, by: 1 | -1): number {
   const next = Math.round((target + by * step) / step) * step;

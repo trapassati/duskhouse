@@ -1,9 +1,10 @@
 import type { Condition } from "./model";
 import { changePrefs, type Prefs } from "./prefs";
 import { areaOf, type Room } from "./rooms";
+import { heats } from "./climate";
 import type { EntityState, Hass } from "./types";
 
-export type AlertKind = "intrusion" | "smoke" | "monoxide" | "gas" | "water" | "air" | "window" | "filter" | "battery";
+export type AlertKind = "intrusion" | "smoke" | "monoxide" | "gas" | "water" | "air" | "window" | "heat" | "filter" | "battery";
 
 export interface Alert {
   /** The device that says it. */
@@ -18,7 +19,7 @@ export interface Alert {
 }
 
 /** From the most urgent. */
-const ORDER: AlertKind[] = ["intrusion", "smoke", "monoxide", "gas", "water", "air", "window", "filter", "battery"];
+const ORDER: AlertKind[] = ["intrusion", "smoke", "monoxide", "gas", "water", "air", "window", "heat", "filter", "battery"];
 export const isDanger = (kind: AlertKind): boolean => ORDER.indexOf(kind) < 5;
 /** Nobody should silence these for good. */
 export const canHide = (kind: AlertKind): boolean => ORDER.indexOf(kind) > 3;
@@ -91,6 +92,12 @@ export function alertsOf(hass: Hass, rooms: Room[], condition: Condition | null)
       value: id.startsWith("sensor.") ? Math.round(Number.parseFloat(state.state)) : null,
     });
   }
+  // A window open while the thermostat of its room heats, unless the weather was told already.
+  for (const { id: room, name: place, climates, openings } of rooms)
+    if (room && climates.some(heats))
+      for (const { id, name } of openings)
+        if (hass.states[id]?.state === "on" && hass.states[id].attributes.device_class === "window" && !alerts.some((alert) => alert.id === id))
+          alerts.push({ id, kind: "heat", room, place, name, value: null });
   for (const { id: room, name: place, climates } of rooms)
     for (const climate of climates)
       if (climate.kind === "ventilation" && climate.filter)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+Windows open with the heating on.
+
+- When a window is open while the thermostat of its room is heating, the card of the room and the alerts say so. Who gets notifications for the windows is told after 5 minutes.
+- It needs a window sensor and a thermostat in the same room. Doors do not count, and a thermostat that is on but not heating does not either.
+
 ## 0.20.0
 
 Notifications on the phone.

@@ -21,7 +21,7 @@
 - Each person chooses what the page shows, in which order, and the buttons of the bar.
 - Music: players with volume, tracks and source in their rooms, and what plays now above them.
 - Quick scenes for the night, for leaving and for coming back, with undo. Scenes and scripts of Home Assistant can sit beside them.
-- Alerts for smoke, gas, water leaks, stale air, windows open in the rain, dirty filters and low batteries, from the sensors you have, and on your phones as notifications if you want.
+- Alerts for smoke, gas, water leaks, stale air, windows open in the rain or with the heating on, dirty filters and low batteries, from the sensors you have, and on your phones as notifications if you want.
 - Gates open from a panel with a drawing that moves. Cameras play live.
 - Rain, snow, storms, fog, wind, sun and clouds follow your weather service. The chimney smokes when it is cold.
 - On clear nights the moon is in the sky with its real phase, and the weather panel tells the next full and new moon. No other integration is needed.

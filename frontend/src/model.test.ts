@@ -673,6 +673,22 @@ describe("alerts", () => {
     expect(kinds("rain")).toContain("window binary_sensor.window");
   });
 
+  it("minds an open window while its room is heated", () => {
+    const { set, kinds } = home();
+    const heat = "heat binary_sensor.bath";
+    set("binary_sensor.bath", "on", { device_class: "window" }, { area_id: "bathroom" });
+    set("binary_sensor.window", "on");
+    expect(kinds().filter((kind) => /^(heat|window)/.test(kind))).toEqual([heat]);
+    expect(kinds("rain")).toContain("window binary_sensor.bath");
+    expect(kinds("rain")).not.toContain(heat);
+    set("climate.bathroom", "heat", { hvac_action: "idle" });
+    expect(kinds()).not.toContain(heat);
+    set("climate.bathroom", "heat", { hvac_action: undefined });
+    expect(kinds()).toContain(heat);
+    set("climate.bathroom", "off");
+    expect(kinds()).not.toContain(heat);
+  });
+
   it("names a low battery once, and not those that are recharged", () => {
     const { set, kinds } = home();
     set("sensor.button", "8", battery, { device_id: "button" });

@@ -82,8 +82,8 @@ export function AlertsSheet({ alerts, hidden, rooms, t, language, onRoom, onHide
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-              {/* Where something can be done: the ventilation and its filter. */}
-              {(kind === "air" || kind === "filter") && place && rooms.includes(room) && (
+              {/* Where something can be done: the ventilation, its filter and the thermostat. */}
+              {(kind === "air" || kind === "heat" || kind === "filter") && place && rooms.includes(room) && (
                 <button onClick={() => onRoom(room)} className={button}>
                   {t.open(place)}
                 </button>

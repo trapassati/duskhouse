@@ -223,7 +223,7 @@ const en = {
   topicSays: {
     danger: "alarm, smoke, carbon monoxide, gas and water leaks, at once. All but water leaks sound even when the phone is silent.",
     air: "CO₂ above 1500 ppm for 10 minutes.",
-    window: "a window open for 5 minutes in the rain or snow.",
+    window: "a window open for 5 minutes in the rain or snow, or while its room is heated.",
     filter: "a filter of the ventilation to clean.",
     battery: "the battery of a sensor at 15% or less.",
   } satisfies Record<Topic, string>,
@@ -245,6 +245,7 @@ const en = {
     water: "Water leak",
     air: "Stale air",
     window: "Window open",
+    heat: "Window open with the heating on",
     filter: "Filter to clean",
     battery: "Low battery",
   } satisfies Record<AlertKind, string>,
@@ -253,12 +254,14 @@ const en = {
       ? `CO₂ at ${value} ppm: open a window`
       : kind === "window"
         ? "Bad weather outside"
+        : kind === "heat"
+          ? "Heating is on in this room: close the window or turn it down"
         : kind === "battery" && value !== null
           ? `${value}% left`
           : "",
   noAlerts: "All is well at home.",
   alertsHint:
-    "You are told about an alarm that goes off, smoke, gas, water leaks, stale air, windows open in the rain or snow, filters to clean and low batteries, if you have sensors for them. To get them on the phone too, open More > Notifications.",
+    "You are told about an alarm that goes off, smoke, gas, water leaks, stale air, windows open in the rain or snow or with the heating on, filters to clean and low batteries, if you have sensors for them. To get them on the phone too, open More > Notifications.",
   hideAlert: "Stop telling me",
   hiddenAlerts: "You are not told about",
   showAlert: "Tell me again",
@@ -629,7 +632,7 @@ const it: Strings = {
   topicSays: {
     danger: "allarme, fumo, monossido di carbonio, gas e perdite d'acqua, subito. Tranne le perdite d'acqua, suonano anche con il telefono in silenzioso.",
     air: "CO₂ sopra 1500 ppm per 10 minuti.",
-    window: "una finestra aperta da 5 minuti con pioggia o neve.",
+    window: "una finestra aperta da 5 minuti con pioggia o neve, o mentre la sua stanza si scalda.",
     filter: "un filtro della ventilazione da pulire.",
     battery: "la batteria di un sensore al 15% o meno.",
   },
@@ -651,6 +654,7 @@ const it: Strings = {
     water: "Perdita d'acqua",
     air: "Aria viziata",
     window: "Finestra aperta",
+    heat: "Finestra aperta con il riscaldamento acceso",
     filter: "Filtro da pulire",
     battery: "Batteria scarica",
   },
@@ -659,12 +663,14 @@ const it: Strings = {
       ? `CO₂ a ${value} ppm: apri una finestra`
       : kind === "window"
         ? "Fuori c'è brutto tempo"
+        : kind === "heat"
+          ? "In questa stanza il riscaldamento è acceso: chiudi la finestra o abbassalo"
         : kind === "battery" && value !== null
           ? `Resta il ${value}%`
           : "",
   noAlerts: "In casa è tutto a posto.",
   alertsHint:
-    "Qui trovi l'allarme che suona, fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve, filtri da pulire e batterie scariche, se hai i sensori adatti. Per riceverli anche sul telefono apri Altro > Notifiche.",
+    "Qui trovi l'allarme che suona, fumo, gas, perdite d'acqua, aria viziata, finestre aperte con pioggia o neve o con il riscaldamento acceso, filtri da pulire e batterie scariche, se hai i sensori adatti. Per riceverli anche sul telefono apri Altro > Notifiche.",
   hideAlert: "Non avvisarmi più",
   hiddenAlerts: "Non ti avviso per",
   showAlert: "Avvisami di nuovo",
