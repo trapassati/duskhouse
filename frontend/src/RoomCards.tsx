@@ -10,7 +10,7 @@ import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { NOTE, PlayerCard } from "./PlayerViews";
-import { cardLights, colorCall, colorOf, controlsOf, swatchesFor, type Call, type Light, type Opening, type Room } from "./rooms";
+import { cardLights, colorCall, colorOf, controlsOf, swatchesFor, type Call, type Light, type Motion, type Opening, type Room } from "./rooms";
 import { Sheet } from "./Sheet";
 import type { Hass } from "./types";
 
@@ -18,6 +18,7 @@ export const BULB =
   "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z";
 const WINDOW = { open: "M4 4h16v15H4zM4 4l6 3.5v14L4 19M20 4l-6 3.5v14l6-2.5", closed: "M5 3h14v18H5zM12 3v18M5 12h14" };
 const DOOR = { open: "M5 21V3h8M5 21h8M13 3l6 2.5V21l-6-1.5zM15.8 12v1.5", closed: "M6 21V3h12v18M3 21h18M14.8 12v1.5" };
+const WALKER = "M14.5 4a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0M12.5 8.5l-1.2 6 3.2 2.5 1 4.5M11.3 14.5L8 21M12.5 8.5L8.5 10.5 7.5 13.5M12.5 8.5l2.5 3 3 .8";
 const HOME = "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5";
 /** For areas without an icon of their own, a guess from the name. */
 const GUESSES: [RegExp, string][] = [
@@ -104,6 +105,7 @@ function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProp
   const fan = room.climates.find((climate) => climate.kind === "ventilation" && climate.on);
   const blows = room.fans.find(({ on }) => on);
   const open = room.openings.find(({ open }) => open);
+  const moving = room.motions.some(({ seen }) => seen);
   const others = shown === 0 && room.lights.some((light) => light.on && !lights.includes(light));
   const lit = lights.length === 1 && room.lights.length > 1 ? `${name}, ${lights[0].name}` : name;
   const icon = (
@@ -128,7 +130,7 @@ function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProp
     <div ref={card} className="relative h-[118px] overflow-hidden @min-[900px]:h-[104px] rounded-[24px] border border-white/24 bg-white/14">
       <Level shown={shown} dragging={dragging} />
       <button
-        aria-label={[t.open(name), open && t.somethingOpen, others && t.othersOn].filter(Boolean).join(", ")}
+        aria-label={[t.open(name), open && t.somethingOpen, moving && t.someoneThere, others && t.othersOn].filter(Boolean).join(", ")}
         {...drag}
         onClick={() => wasDrag() || onOpen(room.id)}
         className={`absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px] @min-[900px]:pb-2.5 ${DRAGGABLE}`}
@@ -141,6 +143,7 @@ function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProp
           <span className="truncate text-[17px] font-medium">{name}</span>
           <span className="flex shrink-0 items-center gap-1.5 text-[15px]">
             {open && <Icon path={(open.door ? DOOR : WINDOW).open} size={18} />}
+            {moving && <Icon path={WALKER} size={18} />}
             {room.players.some(({ playing }) => playing) && <Icon path={NOTE} size={18} />}
             {fan?.kind === "ventilation" && <Fan unit={fan} size={19} />}
             {!fan && blows && <Spinner on share={(blows.speed ?? 50) / 100} size={19} />}
@@ -261,6 +264,18 @@ function OpeningRow({ opening: { name, door, open }, t }: { opening: Opening; t:
   );
 }
 
+function MotionRow({ motion: { name, seen }, t }: { motion: Motion; t: Strings }) {
+  return (
+    <li className="flex min-h-13 items-center gap-3 rounded-[20px] bg-white/12 py-2 pr-4 pl-5">
+      <Icon path={WALKER} size={23} />
+      <span className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">{name}</span>
+      <span className={`text-[15px] ${seen ? "rounded-full bg-white px-3 py-1 font-semibold text-ink" : ""}`}>
+        {seen === null ? t.unavailable : seen ? t.seen : t.notSeen}
+      </span>
+    </li>
+  );
+}
+
 const secondary = "mt-3 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold";
 
 interface SheetProps {
@@ -285,7 +300,7 @@ interface RoomSheetProps extends SheetProps {
 export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall, onClose, onSetup, onVisit }: RoomSheetProps) {
   const most = useMost() || 1;
   const charts = Object.keys(room.readings).length;
-  const bare = controlsOf(room) + room.openings.length + charts === 0;
+  const bare = controlsOf(room) + room.openings.length + room.motions.length + charts === 0;
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
 
@@ -378,6 +393,24 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
                 <ul className="flex flex-col gap-2.5">
                   {room.openings.map((opening) => (
                     <OpeningRow key={opening.id} opening={opening} t={t} />
+                  ))}
+                </ul>
+              </section>
+            ),
+          },
+        ]
+      : []),
+    ...(room.motions.length > 0
+      ? [
+          {
+            key: "motions",
+            height: 32 + room.motions.length * 62,
+            content: (
+              <section aria-label={t.motions}>
+                <h2 className="mb-2 px-1.5 text-base font-semibold">{t.motions}</h2>
+                <ul className="flex flex-col gap-2.5">
+                  {room.motions.map((motion) => (
+                    <MotionRow key={motion.id} motion={motion} t={t} />
                   ))}
                 </ul>
               </section>

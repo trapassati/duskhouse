@@ -30,6 +30,14 @@ export interface Opening {
   open: boolean | null;
 }
 
+/** A sensor of motion or presence. */
+export interface Motion {
+  id: string;
+  name: string;
+  /** Null when the sensor does not answer. */
+  seen: boolean | null;
+}
+
 export interface Room {
   /** The id of the area, or "" for the lights without one. */
   id: string;
@@ -44,6 +52,7 @@ export interface Room {
   fans: FanDevice[];
   /** The open ones first. */
   openings: Opening[];
+  motions: Motion[];
   readings: Readings;
 }
 
@@ -96,6 +105,15 @@ const OPENINGS = ["window", "door", "opening", "garage_door"];
 const isOpening = ({ entity_id: id, attributes }: EntityState): boolean =>
   id.startsWith("binary_sensor.") && OPENINGS.includes(String(attributes.device_class));
 
+const MOTIONS = ["motion", "occupancy", "presence"];
+const isMotion = ({ entity_id: id, attributes }: EntityState): boolean =>
+  id.startsWith("binary_sensor.") && MOTIONS.includes(String(attributes.device_class));
+const motionOf = ({ entity_id: id, state, attributes }: EntityState): Motion => ({
+  id,
+  name: String(attributes.friendly_name ?? id),
+  seen: state === "on" ? true : state === "off" ? false : null,
+});
+
 function openingOf({ entity_id: id, state, attributes }: EntityState): Opening {
   return {
     id,
@@ -110,7 +128,7 @@ export function placeable(hass: Hass): EntityState[] {
   const entries = Object.values(hass.entities);
   const players = new Set(entries.flatMap(({ entity_id: id, device_id }) => (device_id && id.startsWith("media_player.") ? [device_id] : [])));
   return Object.keys(hass.states)
-    .filter((id) => KINDS.some((kind) => id.startsWith(kind)) || isShade(hass.states[id]) || isOpening(hass.states[id]))
+    .filter((id) => KINDS.some((kind) => id.startsWith(kind)) || isShade(hass.states[id]) || isOpening(hass.states[id]) || isMotion(hass.states[id]))
     // Status LEDs and the like carry a category: they do not light a room.
     .filter((id) => !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
     // The switch of an amplifier or a television is no light.
@@ -148,6 +166,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
   const climates = new Map<string, EntityState[]>();
   const players = new Map<string, EntityState[]>();
   const openings = new Map<string, EntityState[]>();
+  const motions = new Map<string, EntityState[]>();
   const shades = new Map<string, EntityState[]>();
   const fans = new Map<string, EntityState[]>();
   const kinds: Record<string, Map<string, EntityState[]>> = {
@@ -160,8 +179,10 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
   for (const state of placeable(hass)) {
     const id = state.entity_id;
     if (gates.includes(id)) continue;
-    const kind = kinds[id.split(".")[0]] ?? (kindOf(state, own?.kinds) === "plug" ? plugs : lights);
+    const kind = isMotion(state) ? motions : kinds[id.split(".")[0]] ?? (kindOf(state, own?.kinds) === "plug" ? plugs : lights);
     const key = roomOf(hass, own, id);
+    // Without a device and a room, it is a helper such as "everyone is home".
+    if (kind === motions && key === "" && !hass.entities[id]?.device_id) continue;
     // Players come and go, and many are never given a room: those would only be in the way.
     if (kind === players && key === "" && ["unavailable", "unknown"].includes(state.state)) continue;
     if (key !== null) kind.set(key, [...(kind.get(key) ?? []), state]);
@@ -213,6 +234,9 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
             a.name.localeCompare(b.name, undefined, { numeric: true }) ||
             a.id.localeCompare(b.id),
         ),
+      motions: (motions.get(id) ?? [])
+        .map(motionOf)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
       readings: measured,
     };
   };
@@ -229,7 +253,7 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
     (room) =>
       controlsOf(room) > 0 ||
       // A window or a sensor without a room does not need a card of its own.
-      (room.id !== "" && (room.openings.length > 0 || Object.values(room.readings).some(({ value }) => value !== null))),
+      (room.id !== "" && (room.openings.length + room.motions.length > 0 || Object.values(room.readings).some(({ value }) => value !== null))),
   );
 }
 

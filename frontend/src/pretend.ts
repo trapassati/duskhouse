@@ -128,6 +128,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   sensor("sensor.motion_battery", "64", "battery", "Motion sensor", "study");
   sensor("binary_sensor.window", "off", "window", "Kitchen window", "kitchen");
   sensor("binary_sensor.balcony", "on", "door", "Balcony door", "living");
+  sensor("binary_sensor.motion", "on", "motion", "Kitchen motion", "kitchen");
   sensor("binary_sensor.leak", "off", "moisture", "Sink", "kitchen");
   const cover = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100v100H0z" fill="#F0A37E"/><circle cx="62" cy="40" r="24" fill="#FFE3C2"/><path d="M0 74q30-20 55-6t45-8v40H0z" fill="#8A4F9E"/></svg>')}`;
   add(

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0
+
+Motion and presence in the rooms.
+
+- Every room lists its motion and presence sensors, and its card shows a small figure while one detects something.
+- A sensor without a room gets one in **More > Rooms and devices**, like every other device.
+
 ## 0.17.0
 
 Sockets are no longer lights.

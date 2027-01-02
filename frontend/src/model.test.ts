@@ -276,6 +276,23 @@ describe("switches that turn on a light", () => {
     expect(kept).toEqual({ ...own, kinds: { "switch.plug": "light" } });
   });
 
+  it("shows motion and presence in their room, but not helpers without one", () => {
+    const hass = home();
+    const add = (id: string, state: string, device_class: string, entry?: object) => {
+      hass.states[id] = { entity_id: id, state, attributes: { device_class } };
+      if (entry) hass.entities[id] = { entity_id: id, ...entry };
+    };
+    add("binary_sensor.stairs", "off", "occupancy", { area_id: "bathroom" });
+    add("binary_sensor.radar", "unavailable", "presence", { area_id: "bathroom" });
+    add("binary_sensor.everyone", "on", "presence");
+    add("binary_sensor.loose", "on", "motion", { device_id: "loose" });
+    const rooms = roomsOf(hass);
+    const seen = (room: string) => rooms.find(({ id }) => id === room)?.motions.map(({ id, seen }) => [id, seen]);
+    expect(seen("bathroom")).toEqual([["binary_sensor.radar", null], ["binary_sensor.stairs", false]]);
+    expect(seen("")).toEqual([["binary_sensor.loose", true]]);
+    expect(placeable(hass).map(({ entity_id }) => entity_id)).toContain("binary_sensor.loose");
+  });
+
   it("never takes the switch of an amplifier for a light, even once chosen", () => {
     const hass = home();
     hass.entities["media_player.amplifier"] = { entity_id: "media_player.amplifier", device_id: "relay" };
