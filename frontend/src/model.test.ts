@@ -11,6 +11,7 @@ import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelySwitches, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
+import { litOf, litPath, moonAt, nextMoon, phaseOf } from "./moon";
 import { insist } from "./insist";
 import { barOf, barWith, changePrefs, mergeHome, orderOf, readPrefs } from "./prefs";
 import { peopleOf, presenceOf, type Person } from "./people";
@@ -968,5 +969,32 @@ describe("more devices of the same person", () => {
     expect(await insist(ask({ code: "unknown_command" }), "nothing", 0)).toBe("nothing");
     expect(asked).toBe(1);
     expect(await insist(() => Promise.reject(3), "nothing", 0)).toBe("nothing");
+  });
+});
+
+describe("the moon", () => {
+  const near = (at: number, when: string) => expect(Math.abs(at - Date.parse(when)) / 3_600_000).toBeLessThan(2);
+
+  it("has the phase of the almanac", () => {
+    const now = Date.parse("2027-01-02T14:28:00Z");
+    expect([litOf(moonAt(now)), phaseOf(moonAt(now))]).toEqual([23, "waningCrescent"]);
+    near(nextMoon(0, now), "2027-01-07T20:24:00Z");
+    near(nextMoon(90, now), "2027-01-15T20:34:00Z");
+    near(nextMoon(180, now), "2027-01-22T12:17:00Z");
+    near(nextMoon(270, now), "2027-01-29T10:55:00Z");
+    near(nextMoon(180, Date.parse("2027-01-22T20:00:00Z")), "2027-02-20T23:24:00Z");
+  });
+
+  it("names the exact phases around their day", () => {
+    expect([2, 45, 90, 135, 180, 225, 271, 300, 358].map(phaseOf)).toEqual([
+      "new", "waxingCrescent", "firstQuarter", "waxingGibbous", "full", "waningGibbous", "lastQuarter", "waningCrescent", "new",
+    ]);
+  });
+
+  it("is lit from the right while it grows, and the other way round in the south", () => {
+    expect(litPath(60, 10)).toBe("M0 -10A10 10 0 0 1 0 10A5 10 0 0 0 0 -10Z");
+    expect(litPath(300, 10)).toBe("M0 -10A10 10 0 0 0 0 10A5 10 0 0 1 0 -10Z");
+    expect(litPath(300, 10, true)).toBe(litPath(60, 10));
+    expect(litPath(120, 10)).toBe("M0 -10A10 10 0 0 1 0 10A5 10 0 0 1 0 -10Z");
   });
 });

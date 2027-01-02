@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+
+The real moon.
+
+- At night the moon takes the place of the sun, with its phase of that day, seen from the side of the world where the home is. Its light follows the phase, and the slider of the forecast moves it too.
+- The weather panel tells the phase, how much of the moon is lit, and the days of the next full and new moon. Duskhouse works them out by itself, without other integrations.
+
 ## 0.18.0
 
 Motion and presence in the rooms.

@@ -1,5 +1,7 @@
 import { memo, type CSSProperties } from "react";
 import type { Condition, Moment } from "./model";
+import { Moon } from "./MoonView";
+import { litOf } from "./moon";
 
 /** Repeatable scatter: the same drop is always in the same place. */
 const scatter = (i: number, k: number) => {
@@ -108,17 +110,39 @@ export const Tone = memo(function Tone({ condition }: Pick<Props, "condition">) 
   );
 });
 
-/** Sits behind the house. */
-export const Sun = memo(function Sun({ condition, moment }: Props) {
+interface SunProps extends Props {
+  /** How far the moon is from the sun, in degrees. */
+  moon: number;
+  south: boolean;
+}
+
+/** The sun, or the moon at night. Sits behind the house. */
+export const Sun = memo(function Sun({ condition, moment, moon, south }: SunProps) {
   if (condition !== "clear" && condition !== "partly" && condition !== "wind") return null;
-  const disc = moment === "night" ? "#DCE6FF" : "#FFE9BD";
-  const halo = moment === "night" ? "220, 230, 255" : "255, 226, 170";
+  if (moment === "night")
+    return (
+      <div aria-hidden="true" className="sun absolute aspect-square">
+        {/* A thin moon gives little light. */}
+        <div className="absolute inset-0" style={{ opacity: 0.15 + (litOf(moon) / 100) * 0.85 }}>
+          <div
+            className="size-full rounded-full"
+            style={{
+              background: "radial-gradient(closest-side, rgba(220, 230, 255, 0.5) 30%, rgba(220, 230, 255, 0))",
+              animation: "breathe 5s ease-in-out infinite alternate",
+            }}
+          />
+        </div>
+        <div className="absolute inset-[29%]">
+          <Moon angle={moon} south={south} />
+        </div>
+      </div>
+    );
   return (
     <div
       aria-hidden="true"
       className="sun absolute aspect-square rounded-full"
       style={{
-        background: `radial-gradient(circle, #FFF 0%, ${disc} 21%, rgba(${halo}, 0.45) 23%, rgba(${halo}, 0) 68%)`,
+        background: "radial-gradient(circle, #FFF 0%, #FFE9BD 21%, rgba(255, 226, 170, 0.45) 23%, rgba(255, 226, 170, 0) 68%)",
         animation: "breathe 5s ease-in-out infinite alternate",
       }}
     />

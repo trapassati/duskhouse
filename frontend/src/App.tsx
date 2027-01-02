@@ -27,6 +27,7 @@ import { PeopleLine, PeopleSheet } from "./PeopleViews";
 import { inUse } from "./players";
 import { MusicSheet, NOTE, NowPlaying } from "./PlayerViews";
 import { insist } from "./insist";
+import { moonAt } from "./moon";
 import { barOf, changePrefs, mergeHome, orderOf, readPrefs, type BarButton, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
 import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
@@ -216,6 +217,9 @@ export function App({ hass, narrow, config }: Props) {
   };
   const moment = momentOf(hass, now.getHours());
   const shownMoment = coming ? momentAt(hass, coming.at) : moment;
+  // The moon changes too slowly to be drawn again more than once an hour.
+  const moonHour = Math.floor((coming?.at ?? now.getTime()) / 3_600_000) * 3_600_000;
+  const south = (hass.config.latitude ?? 0) < 0;
   // The sky follows the hour even without effects.
   const effects = trial !== null || shows("effects");
   const condition = coming ? coming.condition : trial ?? (effects ? weather.condition : null);
@@ -381,7 +385,7 @@ export function App({ hass, narrow, config }: Props) {
         <div className="page">
           <div className="stage">
         <div className="scene">
-          <Sun condition={condition} celsius={celsius} moment={shownMoment} />
+          <Sun condition={condition} celsius={celsius} moment={shownMoment} moon={moonAt(moonHour)} south={south} />
           <House
             moment={shownMoment}
             glows={useSteady(glowsOf(rooms))}
@@ -583,6 +587,7 @@ export function App({ hass, narrow, config }: Props) {
           moment={moment}
           momentAt={(at) => momentAt(hass, at)}
           state={hass.states[forecaster.id]}
+          south={south}
           t={t}
           language={hass.language}
           onClose={close}

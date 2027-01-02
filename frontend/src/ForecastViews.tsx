@@ -1,9 +1,11 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import type { Day, Forecast, Hour } from "./forecast";
 import type { Condition, Moment, Outdoors } from "./model";
+import { Moon } from "./MoonView";
+import { litOf, moonAt, nextMoon, phaseOf } from "./moon";
 import { Sheet } from "./Sheet";
 import type { EntityState } from "./types";
 
@@ -149,10 +151,11 @@ const CELL = 54;
 interface SheetProps extends Pick<CardProps, "forecast" | "outdoors" | "moment" | "momentAt" | "t" | "language"> {
   /** The weather service, for what only it knows. */
   state?: EntityState;
+  south: boolean;
   onClose: () => void;
 }
 
-export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, momentAt, state, t, language, onClose }: SheetProps) {
+export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, momentAt, state, south, t, language, onClose }: SheetProps) {
   const { condition, temperature, unit } = outdoors;
   const attributes = state?.attributes ?? {};
   const value = (name: string) => (typeof attributes[name] === "number" ? (attributes[name] as number) : null);
@@ -257,7 +260,36 @@ export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, mom
           )}
         </section>
       )}
+      <MoonToday south={south} t={t} language={language} />
       {typeof attributes.attribution === "string" && <p className="mt-4 px-1.5 text-[13px]">{attributes.attribution}</p>}
     </Sheet>
+  );
+}
+
+/** The phase of the moon and the next new and full one. It is worked out here: no service is asked. */
+function MoonToday({ south, t, language }: { south: boolean; t: Strings; language: string }) {
+  const [now] = useState(() => Date.now());
+  const angle = moonAt(now);
+  const day = (at: number) => new Date(at).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" });
+  const next = [
+    { at: nextMoon(0, now), says: t.nextNewMoon },
+    { at: nextMoon(180, now), says: t.nextFullMoon },
+  ].sort((a, b) => a.at - b.at);
+  return (
+    <section aria-label={t.moon}>
+      <h2 className="mt-5 mb-1 px-1.5 text-base font-semibold">{t.moon}</h2>
+      <div className="flex items-center gap-4 rounded-[20px] bg-white/12 p-3">
+        <span className="size-16 shrink-0">
+          <Moon angle={angle} south={south} />
+        </span>
+        <div className="min-w-0 text-[15px]">
+          <p className="text-base font-semibold">{t.phase[phaseOf(angle)]}</p>
+          <p>{t.moonLit(litOf(angle))}</p>
+          {next.map(({ at, says }) => (
+            <p key={says("")}>{says(day(at))}</p>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
