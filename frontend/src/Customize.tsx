@@ -2,9 +2,11 @@ import { useState } from "react";
 import type { Strings } from "./i18n";
 import type { Person } from "./people";
 import { Face } from "./PeopleViews";
-import { BLOCKS, orderOf, toggled, type HomePrefs, type Part } from "./prefs";
+import { barOf, barWith, BLOCKS, MOST_BUTTONS, orderOf, toggled, type BarButton, type HomePrefs, type Part } from "./prefs";
 import { RoomIcon, roomName } from "./RoomCards";
 import type { Room } from "./rooms";
+import type { Item } from "./Bar";
+import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 import { Sortable } from "./Sortable";
 import { Switch } from "./Switch";
@@ -15,6 +17,8 @@ interface Props {
   people: Person[];
   /** What this home has: the rest is not worth a switch. */
   has: Part[];
+  /** All that the bar could open here. */
+  buttons: (Item & { id: BarButton })[];
   t: Strings;
   /** Shows the change at once, and fails when Home Assistant does not save it. */
   onChange: (home: HomePrefs) => Promise<unknown>;
@@ -22,7 +26,7 @@ interface Props {
 }
 
 /** What a person sees on the page, and in which order. */
-export function Customize({ home, rooms, people, has, t, onChange, onClose }: Props) {
+export function Customize({ home, rooms, people, has, buttons, t, onChange, onClose }: Props) {
   const [failed, setFailed] = useState(false);
   const save = (next: HomePrefs) =>
     onChange(next).then(
@@ -36,9 +40,13 @@ export function Customize({ home, rooms, people, has, t, onChange, onClose }: Pr
       onClick={() => save({ ...home, hidden: toggled(home.hidden, id) })}
     />
   );
+  const nameOf = (id: BarButton) => buttons.find((button) => button.id === id)!.label;
   const title = "mt-5 mb-2 px-1.5 text-base font-semibold";
   const blocks = orderOf(home).filter((block) => block === "rooms" || has.includes(block));
-  const usual = !home.hidden?.length && !home.rooms?.length && !home.people?.length && !Object.keys(home.lights ?? {}).length && orderOf(home).join() === BLOCKS.join();
+  const can = buttons.map(({ id }) => id);
+  const bar = barOf(home, can);
+  const setBar = (shown: BarButton[]) => save({ ...home, bar: barWith(home, can, shown) });
+  const usual = !home.hidden?.length && !home.rooms?.length && !home.people?.length && !home.bar && !Object.keys(home.lights ?? {}).length && orderOf(home).join() === BLOCKS.join();
   return (
     <Sheet title={t.customize} t={t} onClose={onClose}>
       <p className="px-1.5 text-[15px]">{t.customizeHint}</p>
@@ -56,7 +64,7 @@ export function Customize({ home, rooms, people, has, t, onChange, onClose }: Pr
             </li>
           ))}
       </ul>
-      {people.length > 1 && !home.hidden?.includes("people") && (
+      {people.length > 1 && (
         <>
           <h2 className={title}>{t.people}</h2>
           <p className="mb-3 px-1.5 text-[15px]">{t.peopleHint}</p>
@@ -86,6 +94,27 @@ export function Customize({ home, rooms, people, has, t, onChange, onClose }: Pr
           <>
             <span className="min-w-0 flex-1 truncate text-base font-medium">{id === "rooms" ? t.rooms : t.parts[id]}</span>
             {id !== "rooms" && part(id)}
+          </>
+        )}
+      </Sortable>
+      <h2 className={title}>{t.bar}</h2>
+      <p className="mb-3 px-1.5 text-[15px]">{t.barHint(MOST_BUTTONS)}</p>
+      <Sortable
+        ids={[...bar, ...can.filter((id) => !bar.includes(id))]}
+        fixed={(id) => !bar.includes(id)}
+        labelOf={(id, at) => t.moveRoom(nameOf(id), at, bar.length)}
+        onMove={(ids) => setBar(ids.filter((id) => bar.includes(id)))}
+      >
+        {(id) => (
+          <>
+            <Icon path={buttons.find((button) => button.id === id)!.icon} size={22} />
+            <span className="min-w-0 flex-1 truncate text-base font-medium">{nameOf(id)}</span>
+            <Switch
+              label={t.inBar(nameOf(id))}
+              on={bar.includes(id)}
+              disabled={!bar.includes(id) && bar.length >= MOST_BUTTONS}
+              onClick={() => setBar(toggled(bar, id))}
+            />
           </>
         )}
       </Sortable>

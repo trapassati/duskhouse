@@ -15,11 +15,13 @@ interface Props<T extends string> {
   /** What the handle says; `at` counts from 1. */
   labelOf: (id: T, at: number) => string;
   onMove: (ids: T[]) => void;
+  /** Those without a place in the order: they have no handle. */
+  fixed?: (id: T) => boolean;
   children: (id: T) => ReactNode;
 }
 
 /** A list to put in order by dragging the handles, or with the arrow keys on them. */
-export function Sortable<T extends string>({ ids, labelOf, onMove, children }: Props<T>) {
+export function Sortable<T extends string>({ ids, labelOf, onMove, fixed, children }: Props<T>) {
   const [drag, setDrag] = useState<{ id: T; from: number; y: number; by: number } | null>(null);
   // The page keeps the first order, so that the handle in use does not lose the focus.
   const [first] = useState(ids);
@@ -44,25 +46,29 @@ export function Sortable<T extends string>({ ids, labelOf, onMove, children }: P
             }}
           >
             {children(id)}
-            <button
-              aria-label={labelOf(id, at + 1)}
-              className="grid h-14 w-14 shrink-0 cursor-grab touch-none place-items-center rounded-[20px]"
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                setDrag({ id, from: at, y: event.clientY, by: 0 });
-              }}
-              onPointerMove={(event) => held && setDrag({ ...drag, by: event.clientY - drag.y })}
-              onPointerUp={drop}
-              onPointerCancel={() => setDrag(null)}
-              onKeyDown={(event) => {
-                const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-                if (!by || drag) return;
-                event.preventDefault();
-                if (ids[at + by]) onMove(moved(ids, at, at + by));
-              }}
-            >
-              <Icon path="M5 9h14M5 15h14" size={20} />
-            </button>
+            {fixed?.(id) ? (
+              <span className="w-14 shrink-0" />
+            ) : (
+              <button
+                aria-label={labelOf(id, at + 1)}
+                className="grid h-14 w-14 shrink-0 cursor-grab touch-none place-items-center rounded-[20px]"
+                onPointerDown={(event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  setDrag({ id, from: at, y: event.clientY, by: 0 });
+                }}
+                onPointerMove={(event) => held && setDrag({ ...drag, by: event.clientY - drag.y })}
+                onPointerUp={drop}
+                onPointerCancel={() => setDrag(null)}
+                onKeyDown={(event) => {
+                  const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+                  if (!by || drag) return;
+                  event.preventDefault();
+                  if (ids[at + by]) onMove(moved(ids, at, at + by));
+                }}
+              >
+                <Icon path="M5 9h14M5 15h14" size={20} />
+              </button>
+            )}
           </li>
         );
       })}

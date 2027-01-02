@@ -7,7 +7,7 @@ import { readOwnRooms, skipRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
 import { CAMERA, Cameras, CameraSheet } from "./CameraViews";
 import { camerasOf } from "./cameras";
-import { ClimateSheet, THERMOMETER } from "./ClimateRows";
+import { ClimateSheet, THERMOMETER, WARNING } from "./ClimateRows";
 import { liveOf, readSources, type Source } from "./energy";
 import { Customize } from "./Customize";
 import { ShadesSheet } from "./DeviceRows";
@@ -22,8 +22,8 @@ import { momentOf, outdoors, type Condition } from "./model";
 import { peopleOf } from "./people";
 import { PeopleLine, PeopleSheet } from "./PeopleViews";
 import { inUse } from "./players";
-import { MusicSheet, NowPlaying } from "./PlayerViews";
-import { changePrefs, orderOf, readPrefs, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
+import { MusicSheet, NOTE, NowPlaying } from "./PlayerViews";
+import { barOf, changePrefs, orderOf, readPrefs, type BarButton, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
 import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
 import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
@@ -67,6 +67,8 @@ type Open =
 
 const GATE = "M3 20V6M21 20V6M3 9h18M3 17h18M7.5 17V9M12 17V9M16.5 17V9";
 const DOOR = "M7 21V4h10v17M4 21h16M10.5 4v17M14 4v17M7 9h10M7 17h10";
+const BLIND = "M4 4h16M6 4v13h12V4M6 8.5h12M6 12.5h12M12 17v3.5";
+const PEOPLE = "M12.5 8a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M2.5 20c0-4 2.7-6 6.5-6s6.5 2 6.5 6M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14.5c2.6.7 4 2.6 4 5.5";
 const TUNE = "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
 
 /** The space at the sides of the page. */
@@ -123,7 +125,7 @@ export function App({ hass, narrow, config }: Props) {
   const shows = (part: Part) => !home.hidden?.includes(part);
   const everyone = peopleOf(hass);
   // Nobody until the preferences are here, so that a hidden person does not flash.
-  const people = prefs && shows("people") ? everyone.filter(({ id }) => !home.people?.includes(id)) : [];
+  const people = prefs ? everyone.filter(({ id }) => !home.people?.includes(id)) : [];
   const alerts = useSteady(
     prefs === undefined || own === undefined
       ? []
@@ -262,27 +264,37 @@ export function App({ hass, narrow, config }: Props) {
   const openOptions = () => visit("/config/integrations/integration/duskhouse");
 
   const hasLights = rooms.some(({ lights }) => lights.length > 0);
-  const items: Item[] = [
-    ...(cameras.length ? [{ id: "cameras", icon: CAMERA, label: t.cameras }] : []),
+  const buttons: (Item & { id: BarButton })[] = [
+    ...(cameras.length ? [{ id: "cameras" as const, icon: CAMERA, label: t.cameras }] : []),
     ...(gates.length
       ? [
           {
-            id: "gates",
+            id: "gates" as const,
             icon: gates[0].kind === "car" ? GATE : DOOR,
             label: gates.length > 1 ? t.gates : t.gate[gates[0].kind],
           },
         ]
       : []),
-    ...(hasLights ? [{ id: "lights", icon: BULB, label: t.allLights }] : []),
+    ...(hasLights ? [{ id: "lights" as const, icon: BULB, label: t.allLights }] : []),
     ...(rooms.some(({ climates }) => climates.length > 0)
-      ? [{ id: "climate", icon: THERMOMETER, label: t.climate }]
+      ? [{ id: "climate" as const, icon: THERMOMETER, label: t.climate }]
       : []),
+    ...(live ? [{ id: "energy" as const, icon: BOLT, label: t.energy }] : []),
+    ...(rooms.some(({ players }) => players.length > 0) ? [{ id: "music" as const, icon: NOTE, label: t.music }] : []),
+    ...(rooms.some(({ shades }) => shades.length > 0) ? [{ id: "shades" as const, icon: BLIND, label: t.shadesShort }] : []),
+    ...(alarms.length ? [{ id: "alarm" as const, icon: shieldOf(alarms[0]), label: t.alarm }] : []),
+    ...(people.length ? [{ id: "people" as const, icon: PEOPLE, label: t.peopleShort }] : []),
+    { id: "alerts", icon: WARNING, label: t.alerts },
+  ];
+  // The bar waits for the preferences, so that no button changes under the finger.
+  const items: Item[] = [
+    ...(prefs ? barOf(home, buttons.map(({ id }) => id)) : []).map((id) => buttons.find((button) => button.id === id)!),
     { id: "settings", icon: TUNE, label: t.more },
   ];
   const pick = (id: string) => {
     if (open?.panel === id) close();
     else if (id === "gates") show({ panel: id, kind: gates[0].kind });
-    else show({ panel: id as "settings" | "lights" | "cameras" | "climate" });
+    else show({ panel: id as "settings" | Exclude<BarButton, "gates"> });
   };
   const room = open?.panel === "room" ? rooms.find(({ id }) => id === open.id) : undefined;
   const watched = open?.panel === "cameras" ? cameras : open?.panel === "camera" ? cameras.filter(({ id }) => id === open.id) : [];
@@ -340,7 +352,7 @@ export function App({ hass, narrow, config }: Props) {
                 </p>
               )}
               {hasLights && <p className="mt-1 text-base">{t.lights(lightsOn(rooms))}</p>}
-              {people.length > 0 && <PeopleLine people={people} t={t} onOpen={() => show({ panel: "people" })} />}
+              {people.length > 0 && shows("people") && <PeopleLine people={people} t={t} onOpen={() => show({ panel: "people" })} />}
               {live && shows("energy") && (
                 <button
                   onClick={() => show({ panel: "energy" })}
@@ -459,7 +471,7 @@ export function App({ hass, narrow, config }: Props) {
         />
       )}
       {open?.panel === "customize" && prefs && (
-        <Customize home={home} rooms={rooms} people={everyone} has={has} t={t} onChange={setHome} onClose={close} />
+        <Customize home={home} rooms={rooms} people={everyone} has={has} buttons={buttons} t={t} onChange={setHome} onClose={close} />
       )}
       {open?.panel === "alerts" && (
         <AlertsSheet

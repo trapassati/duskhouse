@@ -10,7 +10,7 @@ import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
-import { changePrefs, orderOf, readPrefs } from "./prefs";
+import { barOf, barWith, changePrefs, orderOf, readPrefs } from "./prefs";
 import { peopleOf, presenceOf, type Person } from "./people";
 import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { readSeries, scaleOf, seriesFrom } from "./readings";
@@ -486,6 +486,14 @@ describe("preferences", () => {
     const broken = { ...hass, callWS: () => Promise.reject(new Error("gone")) };
     await expect(changePrefs(broken, (prefs) => prefs)).rejects.toThrow("gone");
     expect(await changePrefs(hass, () => ({ home: {} }))).toEqual({ home: {} });
+  });
+
+  it("fills the bar with what is chosen and present, up to four", () => {
+    const has = ["cameras", "lights", "climate", "energy", "music", "alerts"] as const;
+    expect(barOf({}, [...has])).toEqual(["cameras", "lights", "climate", "energy"]);
+    expect(barOf({ bar: ["music", "gates", "lights", "music"] }, [...has])).toEqual(["music", "lights"]);
+    expect(barOf({ bar: [] }, [...has])).toEqual([]);
+    expect(barWith({ bar: ["gates", "lights"] }, [...has], ["lights", "alerts"])).toEqual(["lights", "alerts", "gates"]);
   });
 
   it("keeps every block, whatever was saved", () => {

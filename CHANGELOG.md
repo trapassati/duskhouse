@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+Your own bar.
+
+- Choose the buttons of the bar at the bottom and their order, under **More > Customize**: cameras, gates, lights, climate, energy, music, shutters, alarm, people and alerts. Up to four fit, and **More** always stays. Each person has their own.
+- In a home without some of the usual ones, such as gates, the next ones take their place.
+
 ## 0.11.0
 
 Cards that do not switch a light by accident.

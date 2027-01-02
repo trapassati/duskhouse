@@ -6,10 +6,18 @@ export type Block = (typeof BLOCKS)[number];
 /** What can be hidden. The rooms stay, as the alerts are beside them; each can be hidden by itself. */
 export type Part = "people" | "energy" | "alarm" | "dog" | "gates" | Exclude<Block, "rooms"> | "effects";
 
+/** What the bar at the bottom can open, in the usual order. More is always at its end. */
+export const BUTTONS = ["cameras", "gates", "lights", "climate", "energy", "music", "shades", "alarm", "people", "alerts"] as const;
+export type BarButton = (typeof BUTTONS)[number];
+/** More would not be readable on a phone. */
+export const MOST_BUTTONS = 4;
+
 /** How a person wants the page. Only what differs from the usual is kept. */
 export interface HomePrefs {
   hidden?: Part[];
   order?: Block[];
+  /** The buttons of the bar, in order. */
+  bar?: BarButton[];
   /** The areas whose cards are not shown. */
   rooms?: string[];
   /** The light that the card of an area shows and switches, instead of all of them. */
@@ -48,6 +56,16 @@ export function orderOf(home: HomePrefs): Block[] {
   const chosen = (home.order ?? []).filter((block, i, all) => BLOCKS.includes(block) && all.indexOf(block) === i);
   return [...chosen, ...BLOCKS.filter((block) => !chosen.includes(block))];
 }
+
+/** The buttons of the bar that this home can use. */
+export const barOf = (home: HomePrefs, has: BarButton[]): BarButton[] =>
+  [...new Set(home.bar ?? BUTTONS)].filter((id) => has.includes(id)).slice(0, MOST_BUTTONS);
+
+/** What to keep when the shown buttons change: one whose device is missing for now comes back with it. */
+export const barWith = (home: HomePrefs, has: BarButton[], shown: BarButton[]): BarButton[] => [
+  ...shown,
+  ...(home.bar ?? []).filter((id) => !has.includes(id) && BUTTONS.includes(id)),
+];
 
 export const toggled = <T,>(list: T[] = [], item: T): T[] =>
   list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
