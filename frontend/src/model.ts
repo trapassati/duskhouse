@@ -29,6 +29,8 @@ const FROM_HA: Record<string, Condition> = {
   "windy-variant": "wind",
 };
 
+export const conditionOf = (state: unknown): Condition | null => FROM_HA[String(state)] ?? null;
+
 export const WARM = "#FFD29A";
 
 /** The glow of one room: 0 is dark, 1 is full brightness. */
@@ -59,14 +61,21 @@ export interface Outdoors {
   celsius: number | null;
 }
 
-export function outdoors(hass: Hass, config: PanelConfig): Outdoors {
-  const weather = config.weather
+export const toCelsius = (temperature: number, unit: string): number =>
+  unit === "°F" ? ((temperature - 32) * 5) / 9 : temperature;
+
+/** The chosen weather service, or the first that answers. */
+export const weatherOf = (hass: Hass, config: PanelConfig): EntityState | undefined =>
+  config.weather
     ? hass.states[config.weather]
     : Object.keys(hass.states)
         .filter((id) => id.startsWith("weather."))
         .sort()
         .map((id) => hass.states[id])
         .find(usable);
+
+export function outdoors(hass: Hass, config: PanelConfig): Outdoors {
+  const weather = weatherOf(hass, config);
   const sensor = config.outdoor_temperature ? hass.states[config.outdoor_temperature] : undefined;
 
   let temperature: number | null = null;
@@ -80,16 +89,20 @@ export function outdoors(hass: Hass, config: PanelConfig): Outdoors {
     unit = String(weather.attributes.temperature_unit ?? unit);
   }
   return {
-    condition: usable(weather) ? (FROM_HA[weather.state] ?? null) : null,
+    condition: usable(weather) ? conditionOf(weather.state) : null,
     temperature,
     unit,
-    celsius: temperature === null ? null : unit === "°F" ? ((temperature - 32) * 5) / 9 : temperature,
+    celsius: temperature === null ? null : toCelsius(temperature, unit),
   };
 }
 
 /** Day, dusk or night from the height of the sun, or from the clock without it. */
 export function momentOf(hass: Hass, hour: number): Moment {
   const elevation = hass.states["sun.sun"]?.attributes.elevation;
+  return momentFrom(elevation, hour);
+}
+
+export function momentFrom(elevation: unknown, hour: number): Moment {
   if (typeof elevation === "number") return elevation > 8 ? "day" : elevation > -8 ? "dusk" : "night";
   return hour >= 8 && hour < 17 ? "day" : hour >= 6 && hour < 21 ? "dusk" : "night";
 }

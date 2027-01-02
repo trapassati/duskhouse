@@ -44,6 +44,26 @@ const pretendWaves: Record<string, (hour: number) => number> = {
   "sensor.living_co2": (hour) => 620 + (hour > 17 ? (hour - 17) * 520 : hour < 2 ? 900 - hour * 400 : hour > 7 && hour < 9 ? 380 : 0),
 };
 
+const SKIES = ["partlycloudy", "partlycloudy", "cloudy", "cloudy", "rainy", "rainy", "pouring", "rainy", "cloudy", "cloudy", "partlycloudy", "sunny"];
+/** From the hour under way, or from today. */
+function pretendForecast(hourly: boolean) {
+  const start = new Date();
+  start.setMinutes(0, 0, 0);
+  return Array.from({ length: hourly ? 48 : 7 }, (_, i) => {
+    const at = new Date(start);
+    if (hourly) at.setHours(start.getHours() + i);
+    else at.setDate(start.getDate() + i);
+    const condition = hourly ? SKIES[Math.floor(i / 2) % 12] : ["rainy", "cloudy", "partlycloudy", "sunny", "sunny", "snowy", "windy"][i];
+    return {
+      datetime: at.toISOString(),
+      condition,
+      temperature: hourly ? Math.round(60 + 40 * Math.sin(((at.getHours() - 9) / 12) * Math.PI)) / 10 : [10, 9, 11, 12, 10, 3, 6][i],
+      templow: hourly ? undefined : [2, 3, 1, -1, -2, -3, 0][i],
+      precipitation_probability: ["rainy", "pouring", "snowy"].includes(condition) ? 70 : 0,
+    };
+  });
+}
+
 /** A pretend home, for development and tests. No real device is involved. */
 export function pretendHome(language = "en", onChange?: (hass: Hass) => void): Hass {
   const states: Record<string, EntityState> = {};
@@ -151,7 +171,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   add("camera.garden", "idle", { friendly_name: "Garden", entity_picture: view("#8792DA", "#2B3A6E") });
   add("sensor.living", "21.4", { device_class: "temperature", state_class: "measurement", unit_of_measurement: "°C" }, { area_id: "living", device_id: "station" });
   add("sensor.living_humidity", "52", { device_class: "humidity", state_class: "measurement", unit_of_measurement: "%" }, { area_id: "living", device_id: "station" });
-  add("weather.home", "rainy", { temperature: 11, temperature_unit: "°C" });
+  add("weather.home", "rainy", { temperature: 11, temperature_unit: "°C", apparent_temperature: 7, humidity: 84, wind_speed: 12, wind_speed_unit: "km/h", precipitation_unit: "mm", supported_features: 3 });
   add("sensor.garden", "9.8", { unit_of_measurement: "°C" });
   add("sun.sun", "below_horizon", { elevation: 1 });
   const stored: Record<string, unknown> = {};
@@ -176,7 +196,7 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
     panels: { ambientika: {} },
     formatEntityState: (state, value = state.state) => capital(value),
     formatEntityAttributeValue: (_state, _attribute, value) => capital(String(value)),
-    config: { unit_system: { temperature: "°C" } },
+    config: { unit_system: { temperature: "°C" }, latitude: 45, longitude: 9 },
     async callWS<T>(message: Record<string, unknown>): Promise<T> {
       const key = String(message.key);
       if (message.type === "duskhouse/rooms/get") return (stored.rooms ?? null) as T;
@@ -247,7 +267,13 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
       if (message.type === "frontend/set_user_data") stored[key] = message.value;
       return { value: stored[key] ?? null } as T;
     },
-    connection: { subscribeMessage: () => Promise.reject(new Error("Not in the pretend home")) },
+    connection: {
+      async subscribeMessage(callback, message) {
+        if (message.type !== "weather/subscribe_forecast") throw new Error("Not in the pretend home");
+        callback({ forecast: pretendForecast(message.forecast_type === "hourly") } as never);
+        return async () => undefined;
+      },
+    },
     async callService(domain, service, data = {}, target) {
       const put = (id: string, state: string, attributes: Record<string, unknown> = {}) => {
         hass.states = { ...hass.states, [id]: { ...hass.states[id], state, attributes: { ...hass.states[id].attributes, ...attributes } } };

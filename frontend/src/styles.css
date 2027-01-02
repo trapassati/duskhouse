@@ -155,3 +155,29 @@ summary:focus-visible {
   .effects [data-falling], .effects [data-flash] { opacity: 0.5; }
   .effects [data-flash] { display: none; }
 }
+
+/* The hours of the forecast. */
+.hours { appearance: none; background: none; }
+.hours::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fff calc(13px + var(--at) * (100% - 26px)), rgb(255 255 255 / 0.3) 0);
+}
+.hours::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fff calc(13px + var(--at) * (100% - 26px)), rgb(255 255 255 / 0.3) 0);
+}
+.hours::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+.hours::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; }
+.hours:focus-visible { outline: none; }
+.hours:focus-visible::-webkit-slider-thumb { outline: 3px solid #b9d5ff; outline-offset: 3px; }
+.hours:focus-visible::-moz-range-thumb { outline: 3px solid #b9d5ff; outline-offset: 3px; }

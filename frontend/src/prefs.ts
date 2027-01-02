@@ -1,13 +1,13 @@
 import type { Hass } from "./types";
 
 /** The parts of the page under the greeting, in their usual order. */
-export const BLOCKS = ["scenes", "music", "rooms", "cameras"] as const;
+export const BLOCKS = ["weather", "scenes", "music", "rooms", "cameras"] as const;
 export type Block = (typeof BLOCKS)[number];
 /** What can be hidden. The rooms stay, as the alerts are beside them; each can be hidden by itself. */
 export type Part = "people" | "energy" | "alarm" | "dog" | "gates" | Exclude<Block, "rooms"> | "effects";
 
 /** What the bar at the bottom can open, in the usual order. More is always at its end. */
-export const BUTTONS = ["cameras", "gates", "lights", "climate", "energy", "music", "shades", "alarm", "people", "alerts"] as const;
+export const BUTTONS = ["cameras", "gates", "lights", "climate", "energy", "music", "shades", "alarm", "people", "weather", "alerts"] as const;
 export type BarButton = (typeof BUTTONS)[number];
 /** More would not be readable on a phone. */
 export const MOST_BUTTONS = 4;
@@ -51,10 +51,11 @@ export function changePrefs(hass: Hass, change: (prefs: Prefs) => Prefs): Promis
   return next;
 }
 
-/** All the blocks in the chosen order; one that is new since then goes to its usual place at the end. */
+/** All the blocks in the chosen order; one that is new since then goes to the end, the weather to the top. */
 export function orderOf(home: HomePrefs): Block[] {
   const chosen = (home.order ?? []).filter((block, i, all) => BLOCKS.includes(block) && all.indexOf(block) === i);
-  return [...chosen, ...BLOCKS.filter((block) => !chosen.includes(block))];
+  const missing = BLOCKS.filter((block) => !chosen.includes(block));
+  return [...missing.filter((block) => block === "weather"), ...chosen, ...missing.filter((block) => block !== "weather")];
 }
 
 /** The buttons of the bar that this home can use. */

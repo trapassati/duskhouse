@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+The sky of the coming hours.
+
+- A card shows the forecast for the next 24 hours. Slide along it and the house shows the weather and the light of that hour; it goes back to now by itself after half a minute.
+- **Details** opens the hours and the days, with temperatures, rain, wind and humidity. A line under the greeting tells how warm and how cold today will be.
+- Move the card or turn it off under **More > Customize**. **Weather** can also have a button in the bar.
+- The forecast comes from the weather service that Duskhouse already uses, or from another one in your Home Assistant if that has none.
+
 ## 0.12.0
 
 Your own bar.

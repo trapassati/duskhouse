@@ -13,6 +13,8 @@ import { Customize } from "./Customize";
 import { ShadesSheet } from "./DeviceRows";
 import { BOLT, EnergySheet, watts } from "./EnergySheet";
 import { FirstRun } from "./FirstRun";
+import { celsiusAt, forecasterOf, momentAt, useForecast } from "./forecast";
+import { ForecastCard, ForecastSheet, RangeLine, skyOf } from "./ForecastViews";
 import { GateSheet } from "./GateSheet";
 import { gateService, gatesOf, type Gate, type GateKind } from "./gates";
 import { House } from "./House";
@@ -60,7 +62,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "shades" | "alarm" | "people" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "customize" | "music" | "shades" | "alarm" | "people" | "weather" | "scenes" | "setup" | "order" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -131,6 +133,22 @@ export function App({ hass, narrow, config }: Props) {
       ? []
       : alertsOf(hass, rooms, weather.condition).filter(({ id, kind }) => !canHide(kind) || !unwanted.includes(id)),
   );
+  const forecaster = forecasterOf(hass, config);
+  const forecast = useForecast(
+    () => latest.current,
+    forecaster?.id,
+    forecaster?.features ?? 0,
+    open?.panel === "weather" || (prefs !== undefined && shows("weather")),
+    now.getTime(),
+  );
+  const [ahead, setAhead] = useState<number | null>(null);
+  // The house must not keep showing a weather that is not there.
+  useEffect(() => {
+    if (ahead === null) return;
+    const timer = setTimeout(() => setAhead(null), 30_000);
+    return () => clearTimeout(timer);
+  }, [ahead]);
+  const coming = forecast.hours.find(({ at }) => at === ahead);
   const [scenes, setScenes] = useState<SceneConfig>();
   useEffect(() => {
     readScenes(latest.current).then(setScenes);
@@ -139,6 +157,7 @@ export function App({ hass, narrow, config }: Props) {
   const otherScenes = useSteady(scenes?.entities?.length ? ownScenes(hass).filter(({ id }) => scenes.entities!.includes(id)) : []);
   const cards = useSteady(rooms.filter(({ id }) => !home.rooms?.includes(id)));
   const present: Record<Block, boolean> = {
+    weather: forecast.hours.length > 1 || forecast.days.length > 0,
     scenes: sceneKinds.length + otherScenes.length > 0,
     music: inUse(rooms.flatMap(({ players }) => players)).length > 0,
     rooms: true,
@@ -153,6 +172,7 @@ export function App({ hass, narrow, config }: Props) {
     ...(live ? (["energy"] as const) : []),
     ...(alarms.length ? (["alarm"] as const) : []),
     ...(gates.length ? (["gates"] as const) : []),
+    ...(forecaster ? (["weather"] as const) : []),
     ...(present.scenes ? (["scenes"] as const) : []),
     ...(rooms.some(({ players }) => players.length > 0) ? (["music"] as const) : []),
     ...(present.cameras ? (["cameras"] as const) : []),
@@ -164,11 +184,12 @@ export function App({ hass, narrow, config }: Props) {
     return changePrefs(latest.current, (prefs) => ({ ...prefs, home: next }));
   };
   const moment = momentOf(hass, now.getHours());
+  const shownMoment = coming ? momentAt(hass, coming.at) : moment;
   // The sky follows the hour even without effects.
   const effects = trial !== null || shows("effects");
-  const condition = trial ?? (effects ? weather.condition : null);
+  const condition = coming ? coming.condition : trial ?? (effects ? weather.condition : null);
   // A tried effect comes with a temperature that suits it.
-  const celsius = trial ? (trial === "snow" ? -1 : 15) : effects ? weather.celsius : null;
+  const celsius = coming ? celsiusAt(hass, forecaster!.id, coming) : trial ? (trial === "snow" ? -1 : 15) : effects ? weather.celsius : null;
 
   const hour = now.getHours();
   const hello = hour < 5 ? t.night : hour < 13 ? t.morning : hour < 18 ? t.afternoon : t.evening;
@@ -284,6 +305,7 @@ export function App({ hass, narrow, config }: Props) {
     ...(rooms.some(({ shades }) => shades.length > 0) ? [{ id: "shades" as const, icon: BLIND, label: t.shadesShort }] : []),
     ...(alarms.length ? [{ id: "alarm" as const, icon: shieldOf(alarms[0]), label: t.alarm }] : []),
     ...(people.length ? [{ id: "people" as const, icon: PEOPLE, label: t.peopleShort }] : []),
+    ...(forecaster ? [{ id: "weather" as const, icon: skyOf("partly"), label: t.weather }] : []),
     { id: "alerts", icon: WARNING, label: t.alerts },
   ];
   // The bar waits for the preferences, so that no button changes under the finger.
@@ -303,7 +325,7 @@ export function App({ hass, narrow, config }: Props) {
   return (
     <div
       ref={root}
-      data-moment={moment}
+      data-moment={shownMoment}
       data-paused={hidden || undefined}
       data-cameras={blocks.includes("cameras") || undefined}
       onKeyDown={(event) => event.key === "Escape" && open && open.panel !== "guide" && close()}
@@ -317,15 +339,15 @@ export function App({ hass, narrow, config }: Props) {
         <div className="page">
           <div className="stage">
         <div className="scene">
-          <Sun condition={condition} celsius={celsius} moment={moment} />
+          <Sun condition={condition} celsius={celsius} moment={shownMoment} />
           <House
-            moment={moment}
+            moment={shownMoment}
             glows={useSteady(glowsOf(rooms))}
             snow={condition === "snow"}
             dog={shows("dog") ? (condition === "rain" || condition === "storm" || condition === "snow" ? "stays" : "walks") : undefined}
             smoke={celsius !== null && celsius < 12}
           />
-          <Weather condition={condition} celsius={celsius} moment={moment} />
+          <Weather condition={condition} celsius={celsius} moment={shownMoment} />
         </div>
           <div className={`hero ${SIDES}`}>
             <div className="flex items-center gap-3">
@@ -352,6 +374,9 @@ export function App({ hass, narrow, config }: Props) {
                 </p>
               )}
               {hasLights && <p className="mt-1 text-base">{t.lights(lightsOn(rooms))}</p>}
+              {shows("weather") && (
+                <RangeLine days={forecast.days} language={hass.language} t={t} onOpen={() => show({ panel: "weather" })} />
+              )}
               {people.length > 0 && shows("people") && <PeopleLine people={people} t={t} onOpen={() => show({ panel: "people" })} />}
               {live && shows("energy") && (
                 <button
@@ -398,7 +423,20 @@ export function App({ hass, narrow, config }: Props) {
             className={`columns ${SIDES} pb-[calc(var(--bottom)+100px)]`}
             style={{ "--blocks": blocks.length - 1 } as CSSProperties}
           >
-            {blocks.map((block) => block === "scenes" ? (
+            {blocks.map((block) => block === "weather" ? (
+              <ForecastCard
+                key={block}
+                forecast={forecast}
+                outdoors={weather}
+                moment={moment}
+                momentAt={(at) => momentAt(hass, at)}
+                ahead={ahead}
+                onAhead={setAhead}
+                onOpen={() => show({ panel: "weather" })}
+                t={t}
+                language={hass.language}
+              />
+            ) : block === "scenes" ? (
               <SceneButtons key={block} kinds={sceneKinds} others={otherScenes} t={t} onScene={runScene} />
             ) : block === "music" ? (
               <NowPlaying key={block} rooms={rooms} t={t} onCall={call} onOpen={openMusic} />
@@ -435,6 +473,7 @@ export function App({ hass, narrow, config }: Props) {
           onCustomize={prefs && (() => deeper({ panel: "customize" }))}
           onAlerts={() => deeper({ panel: "alerts" })}
           onRooms={hass.user?.is_admin ? () => deeper({ panel: "setup" }) : undefined}
+          onWeather={forecaster ? () => deeper({ panel: "weather" }) : undefined}
           onMusic={rooms.some(({ players }) => players.length > 0) ? () => deeper({ panel: "music" }) : undefined}
           onShades={rooms.some(({ shades }) => shades.length > 0) ? () => deeper({ panel: "shades" }) : undefined}
           onAlarm={alarms.length > 0 ? () => deeper({ panel: "alarm" }) : undefined}
@@ -492,6 +531,18 @@ export function App({ hass, narrow, config }: Props) {
         <ShadesSheet rooms={rooms} nameOf={(room) => roomName(room, t)} t={t} onCall={call} onClose={close} />
       )}
       {open?.panel === "alarm" && alarms.length > 0 && <AlarmSheet alarms={alarms} getHass={getHass} t={t} onClose={close} />}
+      {open?.panel === "weather" && forecaster && (
+        <ForecastSheet
+          forecast={forecast}
+          outdoors={weather}
+          moment={moment}
+          momentAt={(at) => momentAt(hass, at)}
+          state={hass.states[forecaster.id]}
+          t={t}
+          language={hass.language}
+          onClose={close}
+        />
+      )}
       {open?.panel === "people" && people.length > 0 && <PeopleSheet people={people} t={t} onClose={close} />}
       {open?.panel === "scenes" && scenes && (
         <SceneSetup

@@ -24,6 +24,7 @@
 - Alerts for smoke, gas, water leaks, stale air, windows open in the rain, dirty filters and low batteries, from the sensors you have.
 - Gates open from a panel with a drawing that moves. Cameras play live.
 - Rain, snow, storms, fog, wind, sun and clouds follow your weather service. The chimney smokes when it is cold.
+- The forecast is in the sky too: slide along the next 24 hours and the house shows the weather and the light of each.
 - One button makes Duskhouse the page that Home Assistant opens, on the computer and in the Companion app.
 - It finds rooms and lights by itself. Nothing leaves your Home Assistant.
 

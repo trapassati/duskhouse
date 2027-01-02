@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { alarmsOf, setAlarm } from "./alarms";
 import { alertsOf, hideAlert } from "./alerts";
 import { gateService, gatesOf, openersOf } from "./gates";
+import { daysFrom, forecasterOf, hoursFrom, momentAt } from "./forecast";
 import { dayFrom, liveOf, metersOf, readDay } from "./energy";
 import { camerasOf } from "./cameras";
 import { isHomePage, setHomePage } from "./homepage";
@@ -497,8 +498,8 @@ describe("preferences", () => {
   });
 
   it("keeps every block, whatever was saved", () => {
-    expect(orderOf({})).toEqual(["scenes", "music", "rooms", "cameras"]);
-    expect(orderOf({ order: ["cameras", "cameras", "gone" as never, "rooms"] })).toEqual(["cameras", "rooms", "scenes", "music"]);
+    expect(orderOf({})).toEqual(["weather", "scenes", "music", "rooms", "cameras"]);
+    expect(orderOf({ order: ["cameras", "cameras", "gone" as never, "rooms"] })).toEqual(["weather", "cameras", "rooms", "scenes", "music"]);
   });
 });
 
@@ -636,6 +637,44 @@ describe("alerts", () => {
     await hideAlert(hass, "sensor.a", true);
     await hideAlert(hass, "sensor.b", true);
     expect(await hideAlert(hass, "sensor.a", false)).toEqual({ hidden_alerts: ["sensor.b"] });
+  });
+});
+
+describe("the forecast", () => {
+  const now = Date.parse("2027-01-02T09:11:00Z");
+  const hour = (i: number, more = {}) => ({ datetime: new Date(Date.parse("2027-01-02T09:00:00Z") + i * 3_600_000).toISOString(), condition: "rainy", temperature: i, ...more });
+
+  it("starts after the hour under way and ends in a day", () => {
+    const hours = hoursFrom([...Array(48).keys()].map((i) => hour(i)), now, "mm", "en");
+    expect([hours.length, hours[0].temperature, hours.at(-1)!.temperature]).toEqual([24, 1, 24]);
+  });
+
+  it("tells how likely the rain is, or how much", () => {
+    const wet = (more: object) => hoursFrom([hour(1, more)], now, "mm", "it")[0].wet;
+    expect([wet({ precipitation_probability: 48, precipitation: 2 }), wet({ precipitation_probability: 0, precipitation: 0.2 })]).toEqual(["48%", ""]);
+    expect([wet({ precipitation: 0.23 }), wet({ precipitation: 0 }), wet({})]).toEqual(["0,2 mm", "", ""]);
+  });
+
+  it("joins the days and the nights that come apart, and leaves out yesterday", () => {
+    const at = (day: number, hours: number) => new Date(2027, 0, day, hours).toISOString();
+    const half = (day: number, is_daytime: boolean, temperature: number) => ({ datetime: at(day, is_daytime ? 8 : 20), condition: "sunny", temperature, is_daytime });
+    const days = daysFrom([half(1, true, 9), half(2, true, 8), half(2, false, 1), half(3, true, 7)], new Date(2027, 0, 2, 10).getTime(), "mm", "en");
+    expect(days.map(({ temperature, low }) => [temperature, low])).toEqual([[8, 1], [7, null]]);
+  });
+
+  it("asks a service that has forecasts", () => {
+    const hass = pretendHome();
+    expect(forecasterOf(hass, {})).toEqual({ id: "weather.home", features: 3 });
+    hass.states["weather.a"] = { entity_id: "weather.a", state: "sunny", attributes: {} };
+    expect(forecasterOf(hass, { weather: "weather.a" })?.id).toBe("weather.home");
+    hass.states["weather.home"].attributes.supported_features = 0;
+    expect(forecasterOf(hass, {})).toBeNull();
+  });
+
+  it("knows day, dusk and night at another hour", () => {
+    const at = (time: string) => momentAt(pretendHome(), Date.parse(time));
+    expect([at("2027-01-02T11:30:00Z"), at("2027-01-02T15:45:00Z"), at("2027-01-02T22:00:00Z")]).toEqual(["day", "dusk", "night"]);
+    expect([at("2027-06-21T18:30:00Z"), at("2027-06-21T17:00:00Z")]).toEqual(["dusk", "day"]);
   });
 });
 

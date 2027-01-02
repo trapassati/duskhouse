@@ -30,7 +30,7 @@ export interface Hass {
   formatEntityAttributeValue?(state: EntityState, attribute: string, value?: unknown): string;
   user?: { is_admin: boolean };
   dockedSidebar?: "docked" | "always_hidden" | "auto";
-  config: { unit_system: { temperature: string } };
+  config: { unit_system: { temperature: string }; latitude?: number; longitude?: number };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
   connection: {
     subscribeMessage<T>(callback: (event: T) => void, message: Record<string, unknown>): Promise<() => Promise<void>>;
