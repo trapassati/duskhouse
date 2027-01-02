@@ -3,6 +3,7 @@ import { AlarmSheet, alarmSays, shieldOf } from "./AlarmSheet";
 import { alarmsOf } from "./alarms";
 import { alertsOf, canHide, hideAlert } from "./alerts";
 import { AlertsSheet } from "./AlertsSheet";
+import { HeatingZones } from "./HeatingZones";
 import { NotificationsSheet } from "./NotificationsSheet";
 import { readOwnRooms, skipRooms } from "./areas";
 import { Bar, type Item } from "./Bar";
@@ -66,7 +67,7 @@ function useHidden(): boolean {
 }
 
 type Open =
-  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "notifications" | "customize" | "music" | "shades" | "alarm" | "people" | "weather" | "scenes" | "setup" | "order" | "guide" }
+  | { panel: "settings" | "lights" | "cameras" | "climate" | "energy" | "alerts" | "notifications" | "customize" | "music" | "shades" | "alarm" | "people" | "weather" | "scenes" | "setup" | "order" | "zones" | "guide" }
   | { panel: "gates"; kind: GateKind }
   | { panel: "camera" | "room"; id: string }
   | null;
@@ -527,6 +528,7 @@ export function App({ hass, narrow, config }: Props) {
           onAlarm={alarms.length > 0 ? () => deeper({ panel: "alarm" }) : undefined}
           onScenes={hass.user?.is_admin && scenes && (rooms.length > 0 || ownScenes(hass).length > 0) ? () => deeper({ panel: "scenes" }) : undefined}
           onOrder={hass.user?.is_admin && rooms.length > 1 ? () => deeper({ panel: "order" }) : undefined}
+          onZones={hass.user?.is_admin && rooms.length > 1 && rooms.some(({ climates }) => climates.some(({ kind }) => kind === "thermostat")) ? () => deeper({ panel: "zones" }) : undefined}
           onGuide={hass.user?.is_admin ? () => deeper({ panel: "guide" }) : undefined}
         />
         </div>
@@ -535,6 +537,7 @@ export function App({ hass, narrow, config }: Props) {
       {open?.panel === "order" && (
         <RoomOrder hass={hass} own={own ?? null} rooms={rooms} t={t} onKept={keepOwn} onClose={close} />
       )}
+      {open?.panel === "zones" && <HeatingZones getHass={getHass} own={own ?? null} rooms={rooms} t={t} onKept={keepOwn} onClose={close} />}
       {open?.panel === "guide" && (
         <FirstRun
           hass={hass}

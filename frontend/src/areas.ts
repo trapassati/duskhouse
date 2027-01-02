@@ -26,6 +26,13 @@ export async function saveOrder(hass: Hass, own: OwnRooms | null, order: string[
   return next;
 }
 
+/** Saves the other rooms of each thermostat, and nothing else. */
+export async function saveZones(hass: Hass, own: OwnRooms | null, zones: Record<string, string[]>): Promise<OwnRooms> {
+  const next = { ...(own ?? { entities: {} }), zones: Object.fromEntries(Object.entries(zones).filter(([, rooms]) => rooms.length > 0)) };
+  await keep(hass, next);
+  return next;
+}
+
 /**
  * The fewest changes that put every device in the wanted room. A device with no
  * area takes one as a whole, so that its sensors follow; if it already has one,
@@ -124,6 +131,7 @@ export async function saveRooms(
     entities: plan.own,
     lights: plan.lights,
     ...shownAs,
+    ...(own?.zones && { zones: own.zones }),
     ...(own?.order && { order: own.order }),
     undo: {
       entities: before(Object.keys(plan.entities), hass.entities),
@@ -145,6 +153,7 @@ export async function undoRooms(hass: Hass, own: OwnRooms, onKept: (own: OwnRoom
     entities: own.undo.own,
     lights: own.undo.lights ?? [],
     ...(own.kinds && { kinds: own.kinds }),
+    ...(own.zones && { zones: own.zones }),
     ...(own.order && { order: own.order }),
   };
   await keep(hass, next);

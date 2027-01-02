@@ -23,10 +23,11 @@ interface Props {
   onRooms?: () => void;
   onScenes?: () => void;
   onOrder?: () => void;
+  onZones?: () => void;
   onGuide?: () => void;
 }
 
-export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onNotifications, onWeather, onMusic, onShades, onAlarm, onRooms, onScenes, onOrder, onGuide }: Props) {
+export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustomize, onAlerts, onNotifications, onWeather, onMusic, onShades, onAlarm, onRooms, onScenes, onOrder, onZones, onGuide }: Props) {
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
@@ -42,6 +43,7 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustom
     [t.scenes, onScenes],
     [t.roomSetup, onRooms],
     [t.roomOrder, onOrder],
+    [t.zones, onZones],
     [t.options, onOptions],
     [t.guide, onGuide],
   ];

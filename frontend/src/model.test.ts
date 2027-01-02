@@ -7,7 +7,7 @@ import { dayFrom, liveOf, metersOf, readDay } from "./energy";
 import { camerasOf } from "./cameras";
 import { isHomePage, setHomePage } from "./homepage";
 import { momentOf, outdoors, windowGlows } from "./model";
-import { planFor, saveRooms, undoRooms } from "./areas";
+import { planFor, saveRooms, saveZones, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelySwitches, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
@@ -687,6 +687,21 @@ describe("alerts", () => {
     expect(kinds()).toContain(heat);
     set("climate.bathroom", "off");
     expect(kinds()).not.toContain(heat);
+  });
+
+  it("minds the windows of all the rooms that a thermostat heats", async () => {
+    const { set, hass } = home();
+    set("binary_sensor.window", "on");
+    const told = (own: OwnRooms | null) => alertsOf(hass, roomsOf(hass, own), "clear").filter(({ kind }) => kind === "heat").map(({ room }) => room);
+    expect(told(null)).toEqual([]);
+    const own = await saveZones(hass, { entities: {}, order: ["study"] }, { "climate.bathroom": ["kitchen"], "climate.bedroom": [] });
+    expect(own).toEqual({ entities: {}, order: ["study"], zones: { "climate.bathroom": ["kitchen"] } });
+    expect(told(own)).toEqual(["kitchen"]);
+    let kept: OwnRooms | undefined;
+    await saveRooms(hass, own, { "light.desk": "kitchen" }, {}, (next) => (kept = next));
+    expect(kept?.zones).toEqual(own.zones);
+    set("climate.bathroom", "heat", { hvac_action: "idle" });
+    expect(told(own)).toEqual([]);
   });
 
   it("names a low battery once, and not those that are recharged", () => {

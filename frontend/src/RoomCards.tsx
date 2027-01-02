@@ -4,7 +4,6 @@ import { AlertPill, look } from "./AlertsSheet";
 import { Columns, type Block } from "./Blocks";
 import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
-import { heats } from "./climate";
 import { runsOf, useMost } from "./columns";
 import { FanRow, PlugRow, ShadeRow } from "./DeviceRows";
 import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
@@ -407,7 +406,7 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
                     <OpeningRow key={opening.id} opening={opening} t={t} />
                   ))}
                 </ul>
-                {room.climates.some(heats) && room.openings.some(({ id, open }) => open && getHass().states[id]?.attributes.device_class === "window") && (
+                {room.warmed && room.openings.some(({ id, open }) => open && getHass().states[id]?.attributes.device_class === "window") && (
                   <p className="mt-2 px-1.5 text-[15px] font-semibold">{t.alertSays("heat", null)}</p>
                 )}
               </section>

@@ -40,8 +40,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DATA_STATIC] = True
 
     await _async_show_panel(hass, entry)
-    hass.data[DATA_NOTIFIER] = Notifier(hass, entry)
-    await hass.data[DATA_NOTIFIER].async_start()
+    notifier = Notifier(hass, entry)
+    notifier.zones = (await rooms_store(hass).async_load() or {}).get("zones", {})
+    hass.data[DATA_NOTIFIER] = notifier
+    await notifier.async_start()
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 

@@ -1,7 +1,6 @@
 import type { Condition } from "./model";
 import { changePrefs, type Prefs } from "./prefs";
 import { areaOf, type Room } from "./rooms";
-import { heats } from "./climate";
 import type { EntityState, Hass } from "./types";
 
 export type AlertKind = "intrusion" | "smoke" | "monoxide" | "gas" | "water" | "air" | "window" | "heat" | "filter" | "battery";
@@ -92,9 +91,9 @@ export function alertsOf(hass: Hass, rooms: Room[], condition: Condition | null)
       value: id.startsWith("sensor.") ? Math.round(Number.parseFloat(state.state)) : null,
     });
   }
-  // A window open while the thermostat of its room heats, unless the weather was told already.
-  for (const { id: room, name: place, climates, openings } of rooms)
-    if (room && climates.some(heats))
+  // A window open while its room is heated, unless the weather was told already.
+  for (const { id: room, name: place, warmed, openings } of rooms)
+    if (room && warmed)
       for (const { id, name } of openings)
         if (hass.states[id]?.state === "on" && hass.states[id].attributes.device_class === "window" && !alerts.some((alert) => alert.id === id))
           alerts.push({ id, kind: "heat", room, place, name, value: null });

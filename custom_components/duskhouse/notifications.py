@@ -123,6 +123,8 @@ class Notifier:
         self.store = notifications_store(hass)
         # The groups of each phone, by its config entry.
         self.phones: dict[str, list[str]] = {}
+        # The other rooms that each thermostat heats, chosen in the app.
+        self.zones: dict[str, list[str]] = {}
         # The alerts that are on and were told, and when each was last told.
         self.told: dict[str, str] = {}
         self.last: dict[str, float] = {}
@@ -212,12 +214,10 @@ class Notifier:
                     and target is not None
                     and now < target
                 )
-            if (
-                heats
-                and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
-                and (area_id := self._area_id(state.entity_id))
-            ):
-                rooms.add(area_id)
+            if heats and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                rooms.update(self.zones.get(state.entity_id, []))
+                if area_id := self._area_id(state.entity_id):
+                    rooms.add(area_id)
         return rooms
 
     def _kind(

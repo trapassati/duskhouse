@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .const import CONF_GATE, CONF_PEDESTRIAN_GATE, DOMAIN
+from .notifications import DATA_NOTIFIER
 
 STORAGE_VERSION = 1
 
@@ -19,6 +20,7 @@ STORAGE_VERSION = 1
 # although its device has an area, None for a device that is not shown.
 # "lights": the switches that turn on a light, which only people can tell.
 # "kinds": what a switch is shown as, where it is not what Duskhouse guesses.
+# "zones": the other areas that each thermostat heats, beside its own.
 # "order": the areas in the order of their cards; the others follow.
 # "undo": the areas from before the last change, by entity and by device.
 AREAS = {str: probatio.Any(str, None)}
@@ -28,6 +30,7 @@ ROOMS_SCHEMA = probatio.Schema(
         probatio.Required("entities"): AREAS,
         probatio.Optional("lights"): LIGHTS,
         probatio.Optional("kinds"): {str: probatio.Any("light", "plug")},
+        probatio.Optional("zones"): {str: [str]},
         probatio.Optional("order"): [str],
         probatio.Optional("undo"): {
             probatio.Required("entities"): AREAS,
@@ -93,6 +96,8 @@ async def ws_save_rooms(
 ) -> None:
     """Save the rooms for everyone."""
     await rooms_store(hass).async_save(msg["config"])
+    if notifier := hass.data.get(DATA_NOTIFIER):
+        notifier.zones = msg["config"].get("zones", {})
     connection.send_result(msg["id"])
 
 

@@ -376,6 +376,10 @@ const en = {
   silentSources: (names: string[]) =>
     `Without a power sensor for ${names.join(" and ")}, the use of the home right now is not known. Choose it in the energy settings.`,
   energySettings: "Open the energy settings",
+  zones: "Heating zones",
+  zonesHint:
+    "Choose the other rooms that each thermostat heats, as with underfloor heating. A window left open in one of them is then told while the thermostat heats. The choice is the same for everyone.",
+  thermostatOf: (name: string) => `Heated by ${name}`,
   roomOrder: "Order of the rooms",
   roomOrderHint: "Drag a room by its handle. The order is the same for everyone.",
   orderOfDashboard: "Same order as the dashboard",
@@ -785,6 +789,10 @@ const it: Strings = {
   silentSources: (names) =>
     `Manca il sensore di potenza per: ${names.join(" e ")}. Per questo non so quanto consuma la casa adesso. Sceglilo nelle impostazioni di Energia.`,
   energySettings: "Apri le impostazioni di Energia",
+  zones: "Zone del riscaldamento",
+  zonesHint:
+    "Scegli le altre stanze scaldate da ogni termostato, come nel riscaldamento a pavimento. Se in una di queste resta aperta una finestra mentre il termostato scalda, vieni avvisato. La scelta vale per tutti.",
+  thermostatOf: (name) => `Scaldate da ${name}`,
   roomOrder: "Ordine delle stanze",
   roomOrderHint: "Trascina una stanza dalla maniglia. L'ordine vale per tutti.",
   orderOfDashboard: "Stesso ordine della plancia",

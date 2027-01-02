@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+Heating by zones.
+
+- **More > Heating zones** lists the thermostats: for each one, choose the other rooms it heats, as with underfloor heating. A window open in any of them while the thermostat heats is told on the card of its room, in the alerts and in the notifications.
+
 ## 0.21.0
 
 Windows open with the heating on.

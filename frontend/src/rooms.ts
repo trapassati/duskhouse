@@ -1,4 +1,4 @@
-import { climateOf, setsTemperature, type Climate } from "./climate";
+import { climateOf, heats, setsTemperature, type Climate } from "./climate";
 import { fanOf, type FanDevice } from "./fans";
 import { playerOf, type Player } from "./players";
 import { kindOf, plugOf, type OnOffKind, type Plug } from "./plugs";
@@ -53,6 +53,8 @@ export interface Room {
   /** The open ones first. */
   openings: Opening[];
   motions: Motion[];
+  /** A thermostat is heating it now, its own or that of its zone. */
+  warmed: boolean;
   readings: Readings;
 }
 
@@ -64,6 +66,8 @@ export interface OwnRooms {
   lights?: string[];
   /** Whether something is a light or a socket, where the guess is wrong. */
   kinds?: Record<string, OnOffKind>;
+  /** The other areas that a thermostat heats, beside its own. */
+  zones?: Record<string, string[]>;
   /** The areas in the order of their cards; the others follow. */
   order?: string[];
   /** The areas from before the last change. */
@@ -163,14 +167,14 @@ export function roomOf(hass: Hass, own: OwnRooms | null | undefined, id: string)
 export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = []): Room[] {
   const lights = new Map<string, EntityState[]>();
   const plugs = new Map<string, EntityState[]>();
-  const climates = new Map<string, EntityState[]>();
+  const thermal = new Map<string, EntityState[]>();
   const players = new Map<string, EntityState[]>();
   const openings = new Map<string, EntityState[]>();
   const motions = new Map<string, EntityState[]>();
   const shades = new Map<string, EntityState[]>();
   const fans = new Map<string, EntityState[]>();
   const kinds: Record<string, Map<string, EntityState[]>> = {
-    climate: climates,
+    climate: thermal,
     media_player: players,
     binary_sensor: openings,
     cover: shades,
@@ -193,13 +197,17 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
   const isGroup = ({ attributes: { entity_id: members } }: EntityState) =>
     Array.isArray(members) && members.length > 0 && members.every((id) => listed.has(id));
 
-  const readings = readingsOf(hass, climates);
+  const warm = new Set(
+    Object.entries(own?.zones ?? {}).flatMap(([id, areas]) => (hass.states[id] && heats(climateOf(hass, hass.states[id])) ? areas : [])),
+  );
+  const readings = readingsOf(hass, thermal);
   const room = (id: string): Room => {
     const area = hass.areas[id];
     const measured = readings(id);
     // A thermostat knows the room better than a fan that also measures the air.
     const aims = (state: EntityState) => (setsTemperature(state) ? 0 : 1);
-    const climate = [...(climates.get(id) ?? [])].sort((a, b) => aims(a) - aims(b));
+    const climate = [...(thermal.get(id) ?? [])].sort((a, b) => aims(a) - aims(b));
+    const climates = climate.map((state) => climateOf(hass, state));
     return {
       id,
       name: area?.name ?? "",
@@ -214,7 +222,8 @@ export function roomsOf(hass: Hass, own?: OwnRooms | null, gates: string[] = [])
       plugs: (plugs.get(id) ?? [])
         .map(plugOf)
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
-      climates: climate.map((state) => climateOf(hass, state)),
+      climates,
+      warmed: warm.has(id) || climates.some(heats),
       players: (players.get(id) ?? [])
         .map((state) => playerOf(hass, state))
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id)),
