@@ -165,9 +165,9 @@ export function pretendHome(language = "en", onChange?: (hass: Hass) => void): H
   add("person.broker", "unknown", { friendly_name: "Broker", device_trackers: [] });
   add("alarm_control_panel.home", "armed_night", { friendly_name: "Alarm", supported_features: 7, code_format: "number", code_arm_required: false });
   add("cover.gate", "closed", { supported_features: 11 });
-  const view = (sky: string, ground: string) =>
-    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><path d="M0 0h320v180H0z" fill="${sky}"/><path d="M0 84l70-26 80 22 80-30 90 28v102H0z" fill="#3D4A9C"/><path d="M0 118h320v62H0z" fill="${ground}"/><path d="M130 118h60l60 62H70z" fill="#A7B1E4"/></svg>`)}#`;
-  add("camera.driveway", "idle", { friendly_name: "Driveway", entity_picture: view("#6F7CCB", "#283272") });
+  const view = (sky: string, ground: string, high = 180) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="${high}" viewBox="0 ${180 - high} 320 ${high}"><path d="M0 -90h320v270H0z" fill="${sky}"/><path d="M0 84l70-26 80 22 80-30 90 28v102H0z" fill="#3D4A9C"/><path d="M0 118h320v62H0z" fill="${ground}"/><path d="M130 118h60l60 62H70z" fill="#A7B1E4"/></svg>`)}#`;
+  add("camera.driveway", "idle", { friendly_name: "Driveway", entity_picture: view("#6F7CCB", "#283272", 240) });
   add("camera.garden", "idle", { friendly_name: "Garden", entity_picture: view("#8792DA", "#2B3A6E") });
   add("sensor.living", "21.4", { device_class: "temperature", state_class: "measurement", unit_of_measurement: "°C" }, { area_id: "living", device_id: "station" });
   add("sensor.living_humidity", "52", { device_class: "humidity", state_class: "measurement", unit_of_measurement: "%" }, { area_id: "living", device_id: "station" });

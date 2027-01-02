@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { Dog } from "./Dog";
+import { Foot, Ground } from "./Ground";
 import { windowGlows, type Glow, type Moment } from "./model";
 
 interface Tones {
@@ -12,21 +13,20 @@ interface Tones {
   frame: string;
   leaf: [string, string];
   far: [string, string];
-  ground: string;
 }
 
 const TONES: Record<Moment, Tones> = {
   day: {
     wall: ["#F4F7FF", "#C3D2F5"], side: ["#C6D4F6", "#93ABE4"], roof: ["#4A68C4", "#2C449C"], edge: "#8EA8EE",
-    glass: ["#7FA2E6", "#3F62B8"], frame: "#FFFFFF", leaf: ["#5F8EE0", "#2A52A8"], far: ["#86ACEC", "#5C86D6"], ground: "#3A62BE",
+    glass: ["#7FA2E6", "#3F62B8"], frame: "#FFFFFF", leaf: ["#5F8EE0", "#2A52A8"], far: ["#86ACEC", "#5C86D6"],
   },
   dusk: {
     wall: ["#A9B6F0", "#6A78CC"], side: ["#7482D2", "#4A57AE"], roof: ["#3A479F", "#232C78"], edge: "#8593E4",
-    glass: ["#3C4AA2", "#232D78"], frame: "#C3CDF8", leaf: ["#4A5CBA", "#252F80"], far: ["#6C7ED2", "#4858B2"], ground: "#2C388C",
+    glass: ["#3C4AA2", "#232D78"], frame: "#C3CDF8", leaf: ["#4A5CBA", "#252F80"], far: ["#6C7ED2", "#4858B2"],
   },
   night: {
     wall: ["#5A69B8", "#35428C"], side: ["#3C4994", "#262F70"], roof: ["#222B6A", "#131A4C"], edge: "#5E6DBE",
-    glass: ["#1E2766", "#121944"], frame: "#8290D6", leaf: ["#2C387E", "#151C50"], far: ["#3A4792", "#262F72"], ground: "#161D54",
+    glass: ["#1E2766", "#121944"], frame: "#8290D6", leaf: ["#2C387E", "#151C50"], far: ["#3A4792", "#262F72"],
   },
 };
 
@@ -153,12 +153,8 @@ export const House = memo(function House({ moment, glows, snow, smoke, dog }: Pr
             <stop offset="0" stopColor={tones.leaf[1]} />
             <stop offset="1" stopColor={tones.roof[1]} />
           </linearGradient>
-          <radialGradient id="ground">
-            <stop offset="0.35" stopColor={tones.ground} />
-            <stop offset="1" stopColor={tones.ground} stopOpacity="0" />
-          </radialGradient>
         </defs>
-        <ellipse cx="306" cy="368" rx="306" ry="24" fill="url(#ground)" />
+        <Ground moment={moment} snow={snow} />
         <Tree at={FAR} fill="url(#far)" />
         <Walls />
         <Tree at={NEAR} fill="url(#leaf)" />
@@ -166,6 +162,7 @@ export const House = memo(function House({ moment, glows, snow, smoke, dog }: Pr
         {PANES.map(({ x, y, width, height, door }, i) => (
           <rect key={i} x={x} y={y} width={width} height={height} rx="2" fill={door ? "url(#roof)" : "url(#glass)"} />
         ))}
+        <Foot moment={moment} snow={snow} />
       </svg>
       <svg viewBox="0 0 600 400" preserveAspectRatio="xMaxYMax">
         {windowGlows(glows, PANES.length).map(({ level, color }, i) => {
@@ -220,7 +217,6 @@ export const House = memo(function House({ moment, glows, snow, smoke, dog }: Pr
         <path d="M369 86Q370 76 391 76Q412 76 413 86Q402 91 391 87Q380 91 369 86Z" />
         <path transform={`${placed(NEAR)} translate(-70 -368)`} d="M30 246Q36 219 70 217Q104 219 110 246Q104 262 94 250Q84 244 76 254Q64 262 56 250Q42 246 30 246Z" />
         <path transform={`${placed(FAR)} scale(1.39) translate(-132 -362)`} d="M103 277Q107 255 132 254Q157 255 161 277Q152 284 146 277Q134 274 128 281Q116 286 103 277Z" />
-        <path d="M0 372Q60 358 150 363Q300 356 440 363Q560 358 600 372Q520 384 300 384Q80 384 0 372Z" />
       </svg>
     </div>
   );

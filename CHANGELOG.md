@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+The house stands on the ground.
+
+- The house, the trees and the kennel stand on a hill as wide as the page, with other hills behind, grass along the walls, a step and a path at the door. When it snows, the hill turns white.
+- A camera opens in the shape of its picture: no more pieces of the still at the sides of a 4:3 video. Its name is written once.
+
 ## 0.15.0
 
 Space and proportions on tablets and computers.

@@ -8,8 +8,8 @@ interface Props {
   subtitle?: string;
   t: Strings;
   onClose: () => void;
-  /** For pictures, which deserve more room on large screens. */
-  wide?: boolean;
+  /** Another width on large screens, for pictures. */
+  width?: string;
   /** How many columns it has on large screens, where it is as wide as they need. */
   columns?: number;
   /** What goes beside the title, where there is room. */
@@ -20,7 +20,7 @@ interface Props {
 const MIDDLE = ["", "w-[424px]", "w-[min(780px,100%-40px)]", "w-[min(1120px,100%-40px)]"];
 
 /** A panel over the page: from the bottom on phones, a window in the middle elsewhere. */
-export function Sheet({ title, subtitle, t, onClose, wide, columns = 1, action, children }: Props) {
+export function Sheet({ title, subtitle, t, onClose, width, columns = 1, action, children }: Props) {
   const most = useMost();
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => panel.current?.focus({ preventScroll: true }), []);
@@ -33,9 +33,10 @@ export function Sheet({ title, subtitle, t, onClose, wide, columns = 1, action, 
         aria-label={title}
         tabIndex={-1}
         className={`absolute right-2 bottom-[calc(var(--bottom)+88px)] left-2 max-h-[calc(100%-var(--top)-var(--bottom)-112px)] overflow-y-auto overscroll-contain rounded-[28px] border border-white/25 p-4 outline-none ${
-          !most ? "" : wide ? "mx-auto w-[min(860px,100%-40px)]" : `mx-auto ${MIDDLE[Math.max(1, Math.min(columns, most))]}`
+          !most ? "" : width ? "mx-auto" : `mx-auto ${MIDDLE[Math.max(1, Math.min(columns, most))]}`
         }`}
         style={{
+          width: most ? width : undefined,
           background: "linear-gradient(165deg, rgba(62, 84, 190, 0.96), rgba(92, 56, 178, 0.96))",
           animation: "rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1)",
         }}
