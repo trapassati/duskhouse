@@ -68,6 +68,13 @@ export function daysFrom(entries: Entry[], now: number, unit: string, language: 
     const night = entry.is_daytime === false;
     if (before) {
       if (night) before.low = number(entry.temperature);
+      // After midnight the list starts with the rest of the night.
+      else if (before.temperature === null)
+        Object.assign(before, {
+          condition: conditionOf(entry.condition),
+          temperature: number(entry.temperature),
+          wet: wetOf(entry, unit, language),
+        });
       continue;
     }
     days.push({
@@ -89,6 +96,9 @@ export function forecasterOf(hass: Hass, config: PanelConfig): { id: string; fea
   return id ? { id, features: features(id) } : null;
 }
 
+/** How long to wait before asking again, in milliseconds; then it gives up. */
+const AGAIN = [5_000, 30_000, 120_000];
+
 /** Follows the forecasts of a service while they are wanted. */
 export function useForecast(getHass: () => Hass, id: string | undefined, features: number, wanted: boolean, now: number): Forecast {
   const [entries, setEntries] = useState<{ id?: string; hourly: Entry[]; daily: Entry[] }>({ hourly: [], daily: [] });
@@ -96,8 +106,9 @@ export function useForecast(getHass: () => Hass, id: string | undefined, feature
     if (!id || !wanted) return;
     let gone = false;
     const ends: (() => Promise<void>)[] = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
     setEntries((before) => (before.id === id ? before : { id, hourly: [], daily: [] }));
-    const follow = (kind: "hourly" | "daily", type: string) =>
+    const follow = (kind: "hourly" | "daily", type: string, failures = 0): Promise<void> =>
       getHass()
         .connection.subscribeMessage<{ forecast: Entry[] | null }>(
           ({ forecast }) => !gone && setEntries((before) => ({ ...before, [kind]: forecast ?? [] })),
@@ -105,12 +116,16 @@ export function useForecast(getHass: () => Hass, id: string | undefined, feature
         )
         .then(
           (end) => (gone ? void end().catch(() => undefined) : void ends.push(end)),
-          () => undefined,
+          () => {
+            if (!gone && failures < AGAIN.length)
+              timers.push(setTimeout(() => void follow(kind, type, failures + 1), AGAIN[failures]));
+          },
         );
     if (features & HOURLY) void follow("hourly", "hourly");
     if (features & (DAILY | HALVES)) void follow("daily", features & DAILY ? "daily" : "twice_daily");
     return () => {
       gone = true;
+      timers.forEach(clearTimeout);
       for (const end of ends) end().catch(() => undefined);
     };
   }, [id, features, wanted]);

@@ -26,7 +26,8 @@ import { peopleOf } from "./people";
 import { PeopleLine, PeopleSheet } from "./PeopleViews";
 import { inUse } from "./players";
 import { MusicSheet, NOTE, NowPlaying } from "./PlayerViews";
-import { barOf, changePrefs, orderOf, readPrefs, type BarButton, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
+import { insist } from "./insist";
+import { barOf, changePrefs, mergeHome, orderOf, readPrefs, type BarButton, type Block, type HomePrefs, type Part, type Prefs } from "./prefs";
 import { RoomOrder } from "./RoomOrder";
 import { RoomSetup } from "./RoomSetup";
 import { glowsOf, lightsOn, roomsOf, withDomain, type Call, type OwnRooms } from "./rooms";
@@ -101,28 +102,31 @@ export function App({ hass, narrow, config }: Props) {
   // Undefined until Home Assistant answers, so that no device shows up in the wrong room.
   const [own, setOwn] = useState<OwnRooms | null>();
   useEffect(() => {
-    readOwnRooms(latest.current).then((own) => {
+    insist(() => readOwnRooms(latest.current), { entities: {} }).then((own) => {
       setOwn(own);
       if (own === null && latest.current.user?.is_admin) setOpen({ panel: "guide" });
     });
   }, []);
   const [sources, setSources] = useState<Source[] | null>(null);
-  useEffect(() => {
-    readSources(latest.current).then(setSources);
-  }, []);
   const live = sources && liveOf(hass, sources);
   const grid = live?.flows.find(({ kind }) => kind === "grid");
   const cameras = useSteady(camerasOf(hass));
   const gates = gatesOf(hass, config);
   // A switch that opens a gate must never go with the lights.
   const lights = own?.lights?.filter((id) => !gates.some((gate) => gate.id === id));
-  const rooms = useSteady(own === undefined ? [] : roomsOf(hass, own && { ...own, lights }, gates.map(({ id }) => id)));
+  // Only `hass` changes them: the clock and the panels must not go through every device again.
+  const rooms = useSteady(
+    useMemo(
+      () => (own === undefined ? [] : roomsOf(hass, own && { ...own, lights }, gates.map(({ id }) => id))),
+      [hass, own, config],
+    ),
+  );
   const alarms = alarmsOf(hass);
   const weather = outdoors(hass, config);
   // Undefined until Home Assistant answers, so that nothing hidden flashes.
   const [prefs, setPrefs] = useState<Prefs>();
   useEffect(() => {
-    readPrefs(latest.current).then(setPrefs, () => setPrefs({}));
+    insist(() => readPrefs(latest.current), {}).then(setPrefs);
   }, []);
   const unwanted = prefs?.hidden_alerts ?? [];
   const home = prefs?.home ?? {};
@@ -130,10 +134,11 @@ export function App({ hass, narrow, config }: Props) {
   const everyone = peopleOf(hass);
   // Nobody until the preferences are here, so that a hidden person does not flash.
   const people = prefs ? everyone.filter(({ id }) => !home.people?.includes(id)) : [];
+  const everyAlert = useMemo(() => alertsOf(hass, rooms, weather.condition), [hass, rooms, weather.condition]);
   const alerts = useSteady(
     prefs === undefined || own === undefined
       ? []
-      : alertsOf(hass, rooms, weather.condition).filter(({ id, kind }) => !canHide(kind) || !unwanted.includes(id)),
+      : everyAlert.filter(({ id, kind }) => !canHide(kind) || !unwanted.includes(id)),
   );
   const forecaster = forecasterOf(hass, config);
   const forecast = useForecast(
@@ -153,8 +158,31 @@ export function App({ hass, narrow, config }: Props) {
   const coming = forecast.hours.find(({ at }) => at === ahead);
   const [scenes, setScenes] = useState<SceneConfig>();
   useEffect(() => {
-    readScenes(latest.current).then(setScenes);
+    insist(() => readScenes(latest.current), {}).then(setScenes);
   }, []);
+  /** Counts what was changed here, which is newer than any answer still on its way. */
+  const edits = useRef(0);
+  const inMore = open?.panel === "settings";
+  // Another device may have changed what they share while this page stayed open.
+  useEffect(() => {
+    if (hidden || (open && !inMore)) return;
+    const before = edits.current;
+    const fresh =
+      <T,>(set: (value: T) => void) =>
+      (value: T) => {
+        if (edits.current === before) set(value);
+      };
+    const hass = latest.current;
+    readSources(hass).then((sources) => sources && setSources(sources));
+    // Those not read yet are on their way already.
+    if (own) readOwnRooms(hass).then(fresh((own) => own && setOwn(own)), () => undefined);
+    if (prefs) readPrefs(hass).then(fresh(setPrefs), () => undefined);
+    if (scenes) readScenes(hass).then(fresh(setScenes), () => undefined);
+  }, [hidden, inMore]);
+  const keepOwn = (own: OwnRooms) => {
+    edits.current += 1;
+    setOwn(own);
+  };
   const sceneKinds = useSteady(scenes ? shownScenes(scenes, rooms) : []);
   const otherScenes = useSteady(scenes?.entities?.length ? ownScenes(hass).filter(({ id }) => scenes.entities!.includes(id)) : []);
   const cards = useSteady(rooms.filter(({ id }) => !home.rooms?.includes(id)));
@@ -182,8 +210,9 @@ export function App({ hass, narrow, config }: Props) {
     "dog",
   ];
   const setHome = (next: HomePrefs) => {
+    edits.current += 1;
     setPrefs((before) => ({ ...before, home: next }));
-    return changePrefs(latest.current, (prefs) => ({ ...prefs, home: next }));
+    return changePrefs(latest.current, (prefs) => ({ ...prefs, home: mergeHome(prefs.home, home, next) }));
   };
   const moment = momentOf(hass, now.getHours());
   const shownMoment = coming ? momentAt(hass, coming.at) : moment;
@@ -322,6 +351,16 @@ export function App({ hass, narrow, config }: Props) {
   };
   const room = open?.panel === "room" ? rooms.find(({ id }) => id === open.id) : undefined;
   const watched = open?.panel === "cameras" ? cameras : open?.panel === "camera" ? cameras.filter(({ id }) => id === open.id) : [];
+  // What a panel shows can go away, as when a device is removed: the page must not stay locked behind nothing.
+  const lost =
+    (open?.panel === "room" && !room) ||
+    ((open?.panel === "cameras" || open?.panel === "camera") && watched.length === 0) ||
+    (open?.panel === "alarm" && alarms.length === 0) ||
+    (open?.panel === "people" && people.length === 0) ||
+    (open?.panel === "weather" && !forecaster);
+  useEffect(() => {
+    if (lost) close();
+  }, [lost]);
   const sheet = { t, onCall: call, onClose: close, onSetup: openSetup, onVisit: visit };
 
   return (
@@ -486,9 +525,9 @@ export function App({ hass, narrow, config }: Props) {
         />
         </div>
       )}
-      {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} gates={gates.map(({ id }) => id)} t={t} onKept={setOwn} onClose={close} />}
+      {open?.panel === "setup" && <RoomSetup hass={hass} own={own ?? null} gates={gates.map(({ id }) => id)} t={t} onKept={keepOwn} onClose={close} />}
       {open?.panel === "order" && (
-        <RoomOrder hass={hass} own={own ?? null} rooms={rooms} t={t} onKept={setOwn} onClose={close} />
+        <RoomOrder hass={hass} own={own ?? null} rooms={rooms} t={t} onKept={keepOwn} onClose={close} />
       )}
       {open?.panel === "guide" && (
         <FirstRun
@@ -496,7 +535,7 @@ export function App({ hass, narrow, config }: Props) {
           own={own ?? null}
           config={config}
           t={t}
-          onKept={setOwn}
+          onKept={keepOwn}
           onClose={close}
         />
       )}
@@ -525,7 +564,10 @@ export function App({ hass, narrow, config }: Props) {
           t={t}
           language={hass.language}
           onRoom={(id) => setOpen({ panel: "room", id })}
-          onHide={(id, hide) => hideAlert(latest.current, id, hide).then(setPrefs)}
+          onHide={(id, hide) => {
+            edits.current += 1;
+            return hideAlert(latest.current, id, hide).then(({ hidden_alerts }) => setPrefs((before) => ({ ...before, hidden_alerts })));
+          }}
           onClose={close}
         />
       )}
@@ -553,7 +595,10 @@ export function App({ hass, narrow, config }: Props) {
           rooms={rooms}
           others={ownScenes(hass)}
           t={t}
-          onSave={(next) => saveScenes(latest.current, next).then(() => setScenes(next))}
+          onSave={(next) => {
+            edits.current += 1;
+            return saveScenes(latest.current, next).then(() => setScenes(next));
+          }}
           onClose={close}
         />
       )}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+
+A review of all the code.
+
+- Preferences, rooms and scenes changed on one device reach the others without reloading the page, and a page left open no longer puts older choices back over newer ones.
+- The page no longer stays locked when the device shown in an open panel is removed.
+- A connection that drops while the page opens no longer leaves the rooms and scenes unread, and the weather forecast is asked again if it fails.
+- After midnight, services that tell days and nights apart show the temperature and the weather of the day too.
+- In homes with thousands of entities, each update takes less than half the time.
+
 ## 0.16.0
 
 The house stands on the ground.

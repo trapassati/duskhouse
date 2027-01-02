@@ -51,6 +51,16 @@ export function changePrefs(hass: Hass, change: (prefs: Prefs) => Prefs): Promis
   return next;
 }
 
+/** Brings what changed on this page over what another device may have saved in the meantime. */
+export const mergeHome = (saved: HomePrefs = {}, before: HomePrefs, after: HomePrefs): HomePrefs => ({
+  ...saved,
+  ...Object.fromEntries(
+    (Object.keys({ ...before, ...after }) as (keyof HomePrefs)[])
+      .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .map((key) => [key, after[key]]),
+  ),
+});
+
 /** All the blocks in the chosen order; one that is new since then goes to the end, the weather to the top. */
 export function orderOf(home: HomePrefs): Block[] {
   const chosen = (home.order ?? []).filter((block, i, all) => BLOCKS.includes(block) && all.indexOf(block) === i);

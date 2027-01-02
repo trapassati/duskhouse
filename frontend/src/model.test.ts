@@ -11,7 +11,8 @@ import { planFor, saveRooms, undoRooms } from "./areas";
 import { climateOf, stepped, type Thermostat } from "./climate";
 import { likelyLights, orderFrom, roomsFrom } from "./dashboard";
 import { pretendDashboard, pretendHome, pretendSources } from "./pretend";
-import { barOf, barWith, changePrefs, orderOf, readPrefs } from "./prefs";
+import { insist } from "./insist";
+import { barOf, barWith, changePrefs, mergeHome, orderOf, readPrefs } from "./prefs";
 import { peopleOf, presenceOf, type Person } from "./people";
 import { inUse, mainAction, nowOn, playerOf } from "./players";
 import { readSeries, scaleOf, seriesFrom } from "./readings";
@@ -669,6 +670,18 @@ describe("the forecast", () => {
     expect(days.map(({ temperature, low }) => [temperature, low])).toEqual([[8, 1], [7, null]]);
   });
 
+  it("completes a day whose night comes first, as after midnight", () => {
+    const at = (hours: number) => new Date(2027, 0, 2, hours).toISOString();
+    const entries = [
+      { datetime: at(0), condition: "clear-night", temperature: 2, is_daytime: false },
+      { datetime: at(8), condition: "rainy", temperature: 9, precipitation_probability: 60, is_daytime: true },
+      { datetime: at(20), condition: "cloudy", temperature: 1, is_daytime: false },
+    ];
+    expect(daysFrom(entries, new Date(2027, 0, 2, 1).getTime(), "mm", "en")).toMatchObject([
+      { condition: "rain", temperature: 9, low: 1, wet: "60%" },
+    ]);
+  });
+
   it("asks a service that has forecasts", () => {
     const hass = pretendHome();
     expect(forecasterOf(hass, {})).toEqual({ id: "weather.home", features: 3 });
@@ -891,5 +904,25 @@ describe("home page", () => {
     expect(await hass.callWS({ type: "frontend/get_user_data", key: "core" })).toEqual({
       value: { default_panel: "energy" },
     });
+  });
+});
+
+describe("more devices of the same person", () => {
+  it("keeps what another one changed", () => {
+    const before = { hidden: ["music" as const], rooms: ["attic"] };
+    const saved = { ...before, bar: ["lights" as const], rooms: ["attic", "cellar"] };
+    expect(mergeHome(saved, before, { hidden: [], rooms: ["attic"] })).toEqual({ ...saved, hidden: [] });
+    expect(mergeHome(saved, before, { hidden: ["music"] }).rooms).toBeUndefined();
+    expect(mergeHome(undefined, {}, { hidden: ["dog"] })).toEqual({ hidden: ["dog"] });
+  });
+
+  it("asks again when the connection drops, but not for what is unknown", async () => {
+    let asked = 0;
+    const ask = (error: unknown) => () => (++asked < 3 ? Promise.reject(error) : Promise.resolve("here"));
+    expect(await insist(ask(3), "nothing", 0)).toBe("here");
+    asked = 0;
+    expect(await insist(ask({ code: "unknown_command" }), "nothing", 0)).toBe("nothing");
+    expect(asked).toBe(1);
+    expect(await insist(() => Promise.reject(3), "nothing", 0)).toBe("nothing");
   });
 });

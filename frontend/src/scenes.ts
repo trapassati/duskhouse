@@ -22,11 +22,7 @@ export interface SceneConfig {
 }
 
 export const readScenes = (hass: Hass): Promise<SceneConfig> =>
-  hass.callWS<SceneConfig | null>({ type: "duskhouse/scenes/get" }).then(
-    (config) => config ?? {},
-    // The version before may still be running.
-    () => ({}),
-  );
+  hass.callWS<SceneConfig | null>({ type: "duskhouse/scenes/get" }).then((config) => config ?? {});
 export const saveScenes = (hass: Hass, config: SceneConfig): Promise<unknown> =>
   hass.callWS({ type: "duskhouse/scenes/save", config });
 

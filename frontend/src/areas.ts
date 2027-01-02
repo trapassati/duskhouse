@@ -1,9 +1,8 @@
 import { areaOf, isSwitch, roomOf, type OwnRooms } from "./rooms";
 import type { Hass } from "./types";
 
-/** Null when nobody set the rooms yet. An error is not that: the version before may still be running. */
-export const readOwnRooms = (hass: Hass): Promise<OwnRooms | null> =>
-  hass.callWS<OwnRooms | null>({ type: "duskhouse/rooms/get" }).catch(() => ({ entities: {} }));
+/** Null when nobody set the rooms yet. */
+export const readOwnRooms = (hass: Hass): Promise<OwnRooms | null> => hass.callWS({ type: "duskhouse/rooms/get" });
 /** Saves that the first run was seen, without any choice. */
 export const skipRooms = (hass: Hass): Promise<unknown> => keep(hass, { entities: {} });
 const keep = (hass: Hass, config: OwnRooms): Promise<unknown> =>

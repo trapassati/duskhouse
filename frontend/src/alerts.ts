@@ -39,20 +39,23 @@ const ON: Record<string, AlertKind> = {
 };
 
 /** Phones, vacuums, cars and home batteries charge by themselves or by habit: they need no new battery. */
-function recharges(hass: Hass, id: string): boolean {
-  const { platform, device_id } = hass.entities[id] ?? {};
-  if (platform === "mobile_app") return true;
-  return (
-    !!device_id &&
-    Object.values(hass.entities).some(
-      (other) =>
-        other.device_id === device_id &&
-        (/^(vacuum|lawn_mower|device_tracker)\./.test(other.entity_id) ||
-          ["power", "energy", "energy_storage", "current"].includes(
-            String(hass.states[other.entity_id]?.attributes.device_class),
-          )),
-    )
-  );
+function recharging(hass: Hass): (id: string) => boolean {
+  // Found once, and only if some battery is low: a home can have thousands of entities.
+  let devices: Set<string> | undefined;
+  const find = () =>
+    new Set(
+      Object.values(hass.entities).flatMap(({ entity_id: id, device_id }) =>
+        device_id &&
+        (/^(vacuum|lawn_mower|device_tracker)\./.test(id) ||
+          ["power", "energy", "energy_storage", "current"].includes(String(hass.states[id]?.attributes.device_class)))
+          ? [device_id]
+          : [],
+      ),
+    );
+  return (id) => {
+    const { platform, device_id } = hass.entities[id] ?? {};
+    return platform === "mobile_app" || (!!device_id && (devices ??= find()).has(device_id));
+  };
 }
 
 function kindOf(state: EntityState, condition: Condition | null): AlertKind | null {
@@ -72,10 +75,11 @@ function kindOf(state: EntityState, condition: Condition | null): AlertKind | nu
 /** What needs attention at home, the most urgent first. `condition` is the real weather. */
 export function alertsOf(hass: Hass, rooms: Room[], condition: Condition | null): Alert[] {
   const alerts: Alert[] = [];
+  const recharges = recharging(hass);
   for (const state of Object.values(hass.states)) {
     const kind = kindOf(state, condition);
     const { entity_id: id, attributes } = state;
-    if (!kind || hass.entities[id]?.hidden || (kind === "battery" && recharges(hass, id))) continue;
+    if (!kind || hass.entities[id]?.hidden || (kind === "battery" && recharges(id))) continue;
     const device = hass.devices[hass.entities[id]?.device_id ?? ""];
     const room = rooms.find(({ openings }) => openings.some((opening) => opening.id === id))?.id || areaOf(hass, id);
     alerts.push({
