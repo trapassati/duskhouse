@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { liveOf, readDay, type Day, type Flow, type Source } from "./energy";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
@@ -59,9 +60,11 @@ export function EnergySheet({ hass, getHass, sources, t, onClose, onSettings }: 
       .filter(Boolean)
       .join(", ");
 
+  const most = useMost();
   return (
-    <Sheet title={t.energy} t={t} onClose={onClose}>
-      <div className="flex flex-col gap-5">
+    <Sheet title={t.energy} t={t} onClose={onClose} columns={2}>
+      <div className={`grid items-start gap-5 ${most > 1 ? "grid-cols-2" : ""}`}>
+      <div className="flex min-w-0 flex-col gap-5">
         <div className="flex items-end justify-between gap-3 px-1.5">
           {main !== null && (
             <p>
@@ -79,6 +82,8 @@ export function EnergySheet({ hass, getHass, sources, t, onClose, onSettings }: 
         {day === null && <p className="px-1.5 text-[15px]">{t.readingEnergy}</p>}
         {day === "failed" && <p className="px-1.5 text-[15px]">{t.energyFailed}</p>}
         {day && day !== "failed" && day.used !== null && <Hours hours={day.hours} t={t} language={language} />}
+      </div>
+      <div className="flex min-w-0 flex-col gap-5 empty:hidden">
         {live.flows.length > 0 && (
           <section>
             <h2 className="mb-2.5 px-1.5 text-base font-semibold">{t.energyFlows}</h2>
@@ -129,6 +134,7 @@ export function EnergySheet({ hass, getHass, sources, t, onClose, onSettings }: 
             </dl>
           </section>
         )}
+      </div>
       </div>
     </Sheet>
   );

@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { goLive, motionJpeg, type Camera } from "./cameras";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
@@ -157,9 +158,10 @@ interface SheetProps {
 }
 
 export function CameraSheet({ cameras, t, getHass, onClose }: SheetProps) {
+  const pairs = useMost() === 3 && cameras.length > 1;
   return (
-    <Sheet title={cameras.length === 1 ? cameras[0].name : t.cameras} t={t} onClose={onClose} wide>
-      <div className="flex flex-col gap-3">
+    <Sheet title={cameras.length === 1 ? cameras[0].name : t.cameras} t={t} onClose={onClose} wide={!pairs} columns={3}>
+      <div className={`grid gap-3 ${pairs ? "grid-cols-2" : ""}`}>
         {cameras.map((camera) => (
           <Live key={camera.id} camera={camera} t={t} getHass={getHass} />
         ))}

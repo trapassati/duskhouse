@@ -1,3 +1,4 @@
+import { Columns } from "./Blocks";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   pressButton,
@@ -11,6 +12,7 @@ import {
   type Thermostat,
   type Ventilation,
 } from "./climate";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import type { Call, Room } from "./rooms";
@@ -353,36 +355,39 @@ export function ClimateSheet({ rooms, nameOf, t, language, onCall, onVisit, onCl
   const heating = rooms.filter((room) =>
     room.climates.some((climate) => climate.kind === "thermostat" && climate.action === "heating"),
   ).length;
+  const blocks = (["thermostat", "ventilation"] as const).flatMap((kind) =>
+    rooms.flatMap((room) => {
+      const climates = room.climates.filter((climate) => climate.kind === kind);
+      return climates.map((climate) => {
+        const place = room.id && climates.length === 1 ? nameOf(room) : climate.name;
+        return {
+          key: climate.id,
+          height: kind === "thermostat" ? 130 : 180,
+          content: (
+            <ClimateRows
+              climates={[climate]}
+              nameOf={() => (kind === "ventilation" ? t.ventilationIn(place) : place)}
+              t={t}
+              language={language}
+              onCall={onCall}
+            />
+          ),
+        };
+      });
+    }),
+  );
+  const links = <PanelLinks climates={all} t={t} onVisit={onVisit} />;
+  const columns = Math.min(useMost(), blocks.length);
   return (
     <Sheet
+      columns={columns}
       title={t.climate}
       subtitle={all.some(({ kind }) => kind === "thermostat") ? t.heating(heating) : undefined}
       t={t}
       onClose={onClose}
     >
-      <div className="flex flex-col gap-5">
-        {(["thermostat", "ventilation"] as const).map((kind) =>
-          rooms.map((room) => {
-            const climates = room.climates.filter((climate) => climate.kind === kind);
-            return (
-              climates.length > 0 && (
-                <ClimateRows
-                  key={kind + room.id}
-                  climates={climates}
-                  nameOf={(climate) => {
-                    const place = room.id && climates.length === 1 ? nameOf(room) : climate.name;
-                    return kind === "ventilation" ? t.ventilationIn(place) : place;
-                  }}
-                  t={t}
-                  language={language}
-                  onCall={onCall}
-                />
-              )
-            );
-          }),
-        )}
-        <PanelLinks climates={all} t={t} onVisit={onVisit} />
-      </div>
+      <Columns blocks={blocks} columns={columns} />
+      <div className="mt-5 flex flex-col gap-2.5 empty:hidden">{links}</div>
     </Sheet>
   );
 }

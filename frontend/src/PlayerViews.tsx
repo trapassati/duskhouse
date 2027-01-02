@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useWanted } from "./ClimateRows";
+import { Columns } from "./Blocks";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import { inUse, mainAction, nowOn, playerCall, type Player } from "./players";
@@ -241,13 +243,13 @@ interface SheetProps extends Omit<CardProps, "player" | "place"> {
 }
 
 export function MusicSheet({ rooms, t, onClose, ...rest }: SheetProps) {
+  const blocks = rooms.flatMap(({ name, players }) =>
+    players.map((player) => ({ key: player.id, height: 250, content: <PlayerCard player={player} place={name} t={t} {...rest} /> })),
+  );
+  const columns = Math.min(useMost(), blocks.length);
   return (
-    <Sheet title={t.music} t={t} onClose={onClose}>
-      <div className="flex flex-col gap-2.5">
-        {rooms.flatMap(({ name, players }) =>
-          players.map((player) => <PlayerCard key={player.id} player={player} place={name} t={t} {...rest} />),
-        )}
-      </div>
+    <Sheet title={t.music} t={t} onClose={onClose} columns={columns}>
+      <Columns blocks={blocks} columns={columns} />
     </Sheet>
   );
 }

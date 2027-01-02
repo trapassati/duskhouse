@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+
+Space and proportions on tablets and computers.
+
+- Every panel opens in the middle, like the rooms, and uses the width: lights, climate, cameras, music, covers, energy, weather, **More** and **Customize** have columns. On phones they stay as they were.
+- The weather card is a low band, about half as tall, and the room cards are lower: the house gets the space.
+- The switch of an amplifier or a television is no longer shown among the lights, and **Turn all off** leaves it alone.
+
 ## 0.14.0
 
 Rooms make better use of tablets and computers.

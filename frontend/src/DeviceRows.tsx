@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Modes, Spinner, useWanted } from "./ClimateRows";
 import { fanCall, type FanDevice } from "./fans";
+import { Columns } from "./Blocks";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import type { Call, Room } from "./rooms";
@@ -109,35 +111,41 @@ export function ShadeRow({ shade, t, onCall }: RowProps & { shade: Shade }) {
 /** All of them together, room by room. */
 export function ShadesSheet({ rooms, nameOf, t, onCall, onClose }: RowProps & { rooms: Room[]; nameOf: (room: Room) => string; onClose: () => void }) {
   const all = rooms.flatMap(({ shades }) => shades);
+  const most = useMost();
+  const everyone = (["open", "close"] as const).map((action) => {
+    const calls = allShades(all, action);
+    return (
+      <button
+        key={action}
+        disabled={calls.length === 0}
+        onClick={() => onCall(calls)}
+        className={`min-h-13 rounded-[20px] bg-white text-base font-semibold text-ink disabled:opacity-50 ${most > 1 ? "px-6" : "px-2"}`}
+      >
+        {t.allShades[action]}
+      </button>
+    );
+  });
+  const blocks = rooms
+    .filter(({ shades }) => shades.length > 0)
+    .map((room) => ({
+      key: room.id,
+      height: 52 + room.shades.length * 130,
+      content: (
+        <section aria-label={nameOf(room)}>
+          <h2 className="mb-2 px-1.5 text-base font-semibold">{nameOf(room)}</h2>
+          <div className="flex flex-col gap-2.5">
+            {room.shades.map((shade) => (
+              <ShadeRow key={shade.id} shade={shade} t={t} onCall={onCall} />
+            ))}
+          </div>
+        </section>
+      ),
+    }));
+  const columns = Math.min(most, Math.max(2, blocks.length));
   return (
-    <Sheet title={t.shades} t={t} onClose={onClose}>
-      <div className="grid grid-cols-2 gap-2">
-        {(["open", "close"] as const).map((action) => {
-          const calls = allShades(all, action);
-          return (
-            <button
-              key={action}
-              disabled={calls.length === 0}
-              onClick={() => onCall(calls)}
-              className="min-h-13 rounded-[20px] bg-white px-2 text-base font-semibold text-ink disabled:opacity-50"
-            >
-              {t.allShades[action]}
-            </button>
-          );
-        })}
-      </div>
-      {rooms
-        .filter(({ shades }) => shades.length > 0)
-        .map((room) => (
-          <section key={room.id} aria-label={nameOf(room)}>
-            <h2 className="mt-5 mb-2 px-1.5 text-base font-semibold">{nameOf(room)}</h2>
-            <div className="flex flex-col gap-2.5">
-              {room.shades.map((shade) => (
-                <ShadeRow key={shade.id} shade={shade} t={t} onCall={onCall} />
-              ))}
-            </div>
-          </section>
-        ))}
+    <Sheet title={t.shades} t={t} onClose={onClose} columns={columns} action={most > 1 && everyone}>
+      {most < 2 && <div className="mb-5 grid grid-cols-2 gap-2">{everyone}</div>}
+      <Columns blocks={blocks} columns={columns} />
     </Sheet>
   );
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type RefObject } from "react";
 
 /**
  * Spreads blocks over columns, in reading order, so that the tallest is as short as it can be.
@@ -40,16 +40,22 @@ export function runsOf<T>(items: T[], most: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / (size || 1)) }, (_, i) => items.slice(i * size, (i + 1) * size));
 }
 
-/** The width of an element, known before the first drawing. */
-export function useWidth(element: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
+/** How many columns fit in a window of the page: none on phones, whose panels come from the bottom. */
+const fitting = (width: number): number => (width >= 1000 ? 3 : width >= 700 ? 2 : width >= 600 ? 1 : 0);
+
+export const Most = createContext(0);
+export const useMost = (): number => useContext(Most);
+
+/** The columns that fit in an element, known before the first drawing. */
+export function useFitting(element: RefObject<HTMLElement | null>): number {
+  const [most, setMost] = useState(0);
   useLayoutEffect(() => {
     const measured = element.current!;
-    const read = () => setWidth(measured.offsetWidth);
+    const read = () => setMost(fitting(measured.offsetWidth));
     read();
     const observer = new ResizeObserver(read);
     observer.observe(measured);
     return () => observer.disconnect();
   }, [element]);
-  return width;
+  return most;
 }

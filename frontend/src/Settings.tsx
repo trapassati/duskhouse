@@ -1,3 +1,4 @@
+import { useMost } from "./columns";
 import { HomeButton } from "./HomeButton";
 import type { Strings } from "./i18n";
 import { CONDITIONS, type Condition } from "./model";
@@ -28,98 +29,37 @@ export function Settings({ hass, t, trial, onTrial, onClose, onOptions, onCustom
   const chip = (on: boolean) =>
     `min-h-12 rounded-2xl px-2 text-[15px] font-semibold ${on ? "bg-white text-ink" : "bg-white/18"}`;
 
+  const most = useMost();
+  const entries: [string, (() => void) | undefined][] = [
+    [t.customize, onCustomize],
+    [t.alerts, onAlerts],
+    [t.weather, onWeather],
+    [t.music, onMusic],
+    [t.shades, onShades],
+    [t.alarm, onAlarm],
+    [t.scenes, onScenes],
+    [t.roomSetup, onRooms],
+    [t.roomOrder, onOrder],
+    [t.options, onOptions],
+    [t.guide, onGuide],
+  ];
+
   return (
-    <Sheet title={t.settings} t={t} onClose={onClose}>
+    <Sheet title={t.settings} t={t} onClose={onClose} columns={2}>
         <HomeButton hass={hass} t={t} />
-        {onCustomize && (
-          <button
-            onClick={onCustomize}
-            className="mt-4 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.customize}
-          </button>
-        )}
-        <button
-          onClick={onAlerts}
-          className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-        >
-          {t.alerts}
-        </button>
-        {onWeather && (
-          <button
-            onClick={onWeather}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.weather}
-          </button>
-        )}
-        {onMusic && (
-          <button
-            onClick={onMusic}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.music}
-          </button>
-        )}
-        {onShades && (
-          <button
-            onClick={onShades}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.shades}
-          </button>
-        )}
-        {onAlarm && (
-          <button
-            onClick={onAlarm}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.alarm}
-          </button>
-        )}
-        {onScenes && (
-          <button
-            onClick={onScenes}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.scenes}
-          </button>
-        )}
-        {onRooms && (
-          <button
-            onClick={onRooms}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.roomSetup}
-          </button>
-        )}
-        {onOrder && (
-          <button
-            onClick={onOrder}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.roomOrder}
-          </button>
-        )}
-        {onOptions && (
-          <button
-            onClick={onOptions}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.options}
-          </button>
-        )}
-        {onGuide && (
-          <button
-            onClick={onGuide}
-            className="mt-2 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold"
-          >
-            {t.guide}
-          </button>
-        )}
+        <div className={`mt-4 grid gap-2 ${most > 1 ? "grid-cols-2" : ""}`}>
+          {entries.map(
+            ([label, open]) =>
+              open && (
+                <button key={label} onClick={open} className="min-h-13 rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold">
+                  {label}
+                </button>
+              ),
+          )}
+        </div>
         <h2 className="mt-6 px-1.5 text-base font-semibold">{t.effects}</h2>
         <p className="mt-1 mb-3 px-1.5 text-[15px]">{t.effectsHint}</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className={`grid gap-2 ${most > 1 ? "grid-cols-5" : "grid-cols-3"}`}>
           <button aria-pressed={!trial} onClick={() => onTrial(null)} className={chip(!trial)}>
             {t.realWeather}
           </button>

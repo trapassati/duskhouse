@@ -1,9 +1,10 @@
-import { createElement, memo, useRef, useState, type ReactNode } from "react";
+import { createElement, memo, useRef, useState } from "react";
 import { isDanger, type Alert } from "./alerts";
 import { AlertPill, look } from "./AlertsSheet";
+import { Columns, type Block } from "./Blocks";
 import { ClimateRows, Fan, PanelLinks, Spinner } from "./ClimateRows";
 import { Charts } from "./Charts";
-import { runsOf, spread, useWidth } from "./columns";
+import { runsOf, useMost } from "./columns";
 import { FanRow, ShadeRow } from "./DeviceRows";
 import { Dimmer, DRAGGABLE, Level, useDimmer } from "./Dimmer";
 import type { Strings } from "./i18n";
@@ -124,13 +125,13 @@ function RoomCard({ room, lights, alert, t, language, onCall, onOpen }: CardProp
   // The icon keeps its place while what can be touched around it is larger.
   const corner = "absolute top-0 left-0 grid h-[66px] w-[62px] place-items-center rounded-[24px] @min-[600px]:w-[72px]";
   return (
-    <div ref={card} className="relative h-[118px] overflow-hidden rounded-[24px] border border-white/24 bg-white/14">
+    <div ref={card} className="relative h-[118px] overflow-hidden @min-[900px]:h-[104px] rounded-[24px] border border-white/24 bg-white/14">
       <Level shown={shown} dragging={dragging} />
       <button
         aria-label={[t.open(name), open && t.somethingOpen, others && t.othersOn].filter(Boolean).join(", ")}
         {...drag}
         onClick={() => wasDrag() || onOpen(room.id)}
-        className={`absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px] ${DRAGGABLE}`}
+        className={`absolute inset-0 flex w-full flex-col justify-between rounded-[24px] px-3.5 py-3 @min-[600px]:px-[18px] @min-[900px]:pb-2.5 ${DRAGGABLE}`}
       >
         <span className="flex h-[42px] items-center justify-between pl-[52px]">
           <span className="text-[19px] font-medium">{degrees(room, language)}</span>
@@ -281,23 +282,12 @@ interface RoomSheetProps extends SheetProps {
   onChoose: (light: string | null) => Promise<unknown>;
 }
 
-/** A part of the panel of a room, with about how tall it is: what it shows now does not count, or it would move at a touch. */
-interface Block {
-  key: string;
-  height: number;
-  content: ReactNode;
-}
-
-const COLUMNS = ["", "", "grid-cols-2", "grid-cols-3"];
-
 export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall, onClose, onSetup, onVisit }: RoomSheetProps) {
-  const area = useRef<HTMLDivElement>(null);
-  const width = useWidth(area);
+  const most = useMost() || 1;
   const charts = Object.keys(room.readings).length;
   const bare = controlsOf(room) + room.openings.length + charts === 0;
   const on = room.lights.filter((light) => light.on).length;
   const name = roomName(room, t);
-  const most = width >= 1000 ? 3 : width >= 700 ? 2 : 1;
 
   const blocksWith = (lists: number): Block[] => [
     ...runsOf(room.lights, lists).map((lights, i, all) => ({
@@ -390,7 +380,6 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
   const beside = charts === 1 && blocks.length > 0 && blocks.length < most;
   if (beside) blocks.push({ key: "charts", height: 270, content: chartsIn(1) });
   const columns = Math.min(most, Math.max(1, blocks.length, charts));
-  const heights = blocks.map(({ height }) => height);
 
   return (
     <Sheet
@@ -398,18 +387,9 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
       subtitle={degrees(room, language) && room.lights.length ? `${degrees(room, language)}. ${t.lights(on)}` : degrees(room, language) || (room.lights.length ? t.lights(on) : undefined)}
       t={t}
       onClose={onClose}
-      area={area}
-      columns={width >= 600 ? columns : undefined}
+      columns={columns}
     >
-      <div className={`grid items-start gap-5 empty:hidden ${COLUMNS[Math.min(columns, blocks.length)]}`}>
-        {spread(heights, columns).map((column, i) => (
-          <div key={i} className="flex min-w-0 flex-col gap-5">
-            {column.map((block) => (
-              <div key={blocks[block].key}>{blocks[block].content}</div>
-            ))}
-          </div>
-        ))}
-      </div>
+      <Columns blocks={blocks} columns={columns} />
       {!beside && chartsIn(columns)}
       {!room.id && <p className="mt-4 px-1.5 text-[15px]">{t.noRoomHint}</p>}
       {bare && <p className="px-1.5 text-[15px]">{t.noLights}</p>}
@@ -423,27 +403,38 @@ export function RoomSheet({ room, language, getHass, chosen, onChoose, t, onCall
 }
 
 export function LightsSheet({ rooms, t, onCall, onClose }: Omit<SheetProps, "onVisit"> & { rooms: Room[] }) {
+  const most = useMost();
   const lit = rooms.filter((room) => room.lights.length > 0);
   const on = lit.flatMap((room) => room.lights).filter((light) => light.on);
+  const allOff = (
+    <button
+      disabled={on.length === 0}
+      onClick={() => onCall([{ service: "turn_off", data: {}, ids: on.map((light) => light.id) }])}
+      className={`min-h-13 rounded-[20px] bg-white text-base font-semibold text-ink disabled:opacity-50 ${most > 1 ? "px-6" : "mb-5 w-full"}`}
+    >
+      {t.allOff}
+    </button>
+  );
+  const blocks = lit.map((room) => ({
+    key: room.id,
+    height: 52 + room.lights.length * 70,
+    content: (
+      <section aria-label={roomName(room, t)}>
+        <h2 className="mb-2 px-1.5 text-base font-semibold">{roomName(room, t)}</h2>
+        <ul className="flex flex-col gap-2.5">
+          {room.lights.map((light) => (
+            <LightRow key={light.id} light={light} t={t} onCall={onCall} />
+          ))}
+        </ul>
+      </section>
+    ),
+  }));
+  // The button needs the room of two columns beside the title.
+  const columns = Math.min(most, Math.max(2, blocks.length));
   return (
-    <Sheet title={t.allLights} subtitle={t.lights(on.length)} t={t} onClose={onClose}>
-      <button
-        disabled={on.length === 0}
-        onClick={() => onCall([{ service: "turn_off", data: {}, ids: on.map((light) => light.id) }])}
-        className="min-h-13 w-full rounded-[20px] bg-white text-base font-semibold text-ink disabled:opacity-50"
-      >
-        {t.allOff}
-      </button>
-      {lit.map((room) => (
-        <section key={room.id} aria-label={roomName(room, t)}>
-          <h2 className="mt-5 mb-2 px-1.5 text-base font-semibold">{roomName(room, t)}</h2>
-          <ul className="flex flex-col gap-2.5">
-            {room.lights.map((light) => (
-              <LightRow key={light.id} light={light} t={t} onCall={onCall} />
-            ))}
-          </ul>
-        </section>
-      ))}
+    <Sheet title={t.allLights} subtitle={t.lights(on.length)} t={t} onClose={onClose} columns={columns} action={most > 1 && allOff}>
+      {most < 2 && allOff}
+      <Columns blocks={blocks} columns={columns} />
     </Sheet>
   );
 }

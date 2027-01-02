@@ -14,6 +14,7 @@ import { ShadesSheet } from "./DeviceRows";
 import { BOLT, EnergySheet, watts } from "./EnergySheet";
 import { FirstRun } from "./FirstRun";
 import { celsiusAt, forecasterOf, momentAt, useForecast } from "./forecast";
+import { Most, useFitting } from "./columns";
 import { ForecastCard, ForecastSheet, RangeLine, skyOf } from "./ForecastViews";
 import { GateSheet } from "./GateSheet";
 import { gateService, gatesOf, type Gate, type GateKind } from "./gates";
@@ -86,6 +87,7 @@ interface Props {
 export function App({ hass, narrow, config }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
+  const most = useFitting(root);
   const latest = useRef(hass);
   latest.current = hass;
   const now = useNow();
@@ -323,6 +325,7 @@ export function App({ hass, narrow, config }: Props) {
   const sheet = { t, onCall: call, onClose: close, onSetup: openSetup, onVisit: visit };
 
   return (
+    <Most value={most}>
     <div
       ref={root}
       data-moment={shownMoment}
@@ -595,5 +598,6 @@ export function App({ hass, narrow, config }: Props) {
         <Bar label={t.actions} items={items} active={open?.panel ?? null} onPick={pick} />
       )}
     </div>
+    </Most>
   );
 }

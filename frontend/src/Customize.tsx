@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Columns, type Block } from "./Blocks";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import type { Person } from "./people";
 import { Face } from "./PeopleViews";
@@ -41,18 +43,18 @@ export function Customize({ home, rooms, people, has, buttons, t, onChange, onCl
     />
   );
   const nameOf = (id: BarButton) => buttons.find((button) => button.id === id)!.label;
-  const title = "mt-5 mb-2 px-1.5 text-base font-semibold";
+  const title = "mb-2 px-1.5 text-base font-semibold";
   const blocks = orderOf(home).filter((block) => block === "rooms" || has.includes(block));
   const can = buttons.map(({ id }) => id);
   const bar = barOf(home, can);
   const setBar = (shown: BarButton[]) => save({ ...home, bar: barWith(home, can, shown) });
   const usual = !home.hidden?.length && !home.rooms?.length && !home.people?.length && !home.bar && !Object.keys(home.lights ?? {}).length && orderOf(home).join() === BLOCKS.join();
-  return (
-    <Sheet title={t.customize} t={t} onClose={onClose}>
-      <p className="px-1.5 text-[15px]">{t.customizeHint}</p>
-      <p role="alert" className="mt-3 px-1.5 text-[15px] font-semibold empty:hidden">
-        {failed && t.alertNotSaved}
-      </p>
+  const sections: Block[] = [
+    {
+      key: "top",
+      height: 68 * 6,
+      content: (
+        <>
       <h2 className={title}>{t.topOfPage}</h2>
       <ul className="flex flex-col gap-2">
         {(["people", "energy", "alarm", "gates", "effects", "dog"] as const)
@@ -64,9 +66,15 @@ export function Customize({ home, rooms, people, has, buttons, t, onChange, onCl
             </li>
           ))}
       </ul>
-      {people.length > 1 && (
+        </>
+      ),
+    },
+    ...(people.length > 1 ? [{
+      key: "people",
+      height: 90 + 64 * people.length,
+      content: (
         <>
-          <h2 className={title}>{t.people}</h2>
+      <h2 className={title}>{t.people}</h2>
           <p className="mb-3 px-1.5 text-[15px]">{t.peopleHint}</p>
           <ul className="flex flex-col gap-2">
             {people.map((person) => (
@@ -82,7 +90,13 @@ export function Customize({ home, rooms, people, has, buttons, t, onChange, onCl
             ))}
           </ul>
         </>
-      )}
+      ),
+    }] : []),
+    {
+      key: "blocks",
+      height: 100 + 64 * blocks.length,
+      content: (
+        <>
       <h2 className={title}>{t.blocks}</h2>
       <p className="mb-3 px-1.5 text-[15px]">{t.blocksHint}</p>
       <Sortable
@@ -97,6 +111,14 @@ export function Customize({ home, rooms, people, has, buttons, t, onChange, onCl
           </>
         )}
       </Sortable>
+        </>
+      ),
+    },
+    {
+      key: "bar",
+      height: 100 + 64 * can.length,
+      content: (
+        <>
       <h2 className={title}>{t.bar}</h2>
       <p className="mb-3 px-1.5 text-[15px]">{t.barHint(MOST_BUTTONS)}</p>
       <Sortable
@@ -118,6 +140,14 @@ export function Customize({ home, rooms, people, has, buttons, t, onChange, onCl
           </>
         )}
       </Sortable>
+        </>
+      ),
+    },
+    {
+      key: "rooms",
+      height: 90 + 64 * rooms.length,
+      content: (
+        <>
       <h2 className={title}>{t.rooms}</h2>
       <p className="mb-3 px-1.5 text-[15px]">{t.hideRoomHint}</p>
       <ul className="flex flex-col gap-2">
@@ -133,6 +163,20 @@ export function Customize({ home, rooms, people, has, buttons, t, onChange, onCl
           </li>
         ))}
       </ul>
+        </>
+      ),
+    },
+  ];
+  const columns = useMost();
+  return (
+    <Sheet title={t.customize} t={t} onClose={onClose} columns={columns}>
+      <p className="px-1.5 text-[15px]">{t.customizeHint}</p>
+      <p role="alert" className="mt-3 px-1.5 text-[15px] font-semibold empty:hidden">
+        {failed && t.alertNotSaved}
+      </p>
+      <div className="mt-5">
+        <Columns blocks={sections} columns={columns} />
+      </div>
       {!usual && (
         <button onClick={() => save({})} className="mt-5 min-h-13 w-full rounded-[20px] bg-[#100f3c]/50 px-4 text-base font-semibold">
           {t.asUsual}

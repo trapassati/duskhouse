@@ -102,12 +102,17 @@ function openingOf({ entity_id: id, state, attributes }: EntityState): Opening {
 }
 
 /** The devices that can have a room. Those set up in YAML have no entry. */
-export const placeable = (hass: Hass): EntityState[] =>
-  Object.keys(hass.states)
+export function placeable(hass: Hass): EntityState[] {
+  const entries = Object.values(hass.entities);
+  const players = new Set(entries.flatMap(({ entity_id: id, device_id }) => (device_id && id.startsWith("media_player.") ? [device_id] : [])));
+  return Object.keys(hass.states)
     .filter((id) => KINDS.some((kind) => id.startsWith(kind)) || isShade(hass.states[id]) || isOpening(hass.states[id]))
     // Status LEDs and the like carry a category: they do not light a room.
     .filter((id) => !hass.entities[id]?.hidden && !hass.entities[id]?.entity_category)
+    // The switch of an amplifier or a television is no light.
+    .filter((id) => !isSwitch(id) || !players.has(hass.entities[id]?.device_id ?? ""))
     .map((id) => hass.states[id]);
+}
 
 /** The area of a device in Home Assistant, or "". */
 export function areaOf(hass: Hass, id: string): string {

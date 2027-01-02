@@ -248,6 +248,13 @@ describe("switches that turn on a light", () => {
     expect(likelyLights(hass, Object.keys(hass.states))).toEqual(["switch.bathroom", "switch.garland"]);
   });
 
+  it("never takes the switch of an amplifier for a light, even once chosen", () => {
+    const hass = home();
+    hass.entities["media_player.amplifier"] = { entity_id: "media_player.amplifier", device_id: "relay" };
+    const rooms = roomsOf(hass, { entities: { "switch.bathroom": "bathroom" }, lights: ["switch.bathroom"] });
+    expect(rooms.flatMap(({ lights }) => lights).some(({ id }) => id === "switch.bathroom")).toBe(false);
+  });
+
   it("shows a switch only once it is chosen, and sends it its own service", () => {
     const hass = home();
     expect(roomsOf(hass)).toEqual(roomsOf(pretendHome()));

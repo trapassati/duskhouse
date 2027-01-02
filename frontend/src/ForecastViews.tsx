@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { useMost } from "./columns";
 import type { Strings } from "./i18n";
 import { Icon } from "./Icon";
 import type { Day, Forecast, Hour } from "./forecast";
@@ -101,16 +102,20 @@ export function ForecastCard({ forecast: { hours, days }, outdoors, moment, mome
   const step = Math.max(1, Math.ceil(last / 6));
   const ticks = all.map((hour, i) => ({ ...hour, i })).filter(({ i }) => i % step === 0);
   return (
-    <section aria-label={t.forecast} className={`px-3.5 pt-1.5 pb-3 @min-[600px]:px-[18px] ${box}`}>
-      <div className="flex min-h-11 items-center justify-between gap-3">
+    <section aria-label={t.forecast} className={`px-3.5 pt-1.5 pb-3 @min-[600px]:px-[18px] @min-[700px]:grid @min-[700px]:grid-cols-[240px_minmax(0,1fr)] @min-[700px]:items-center @min-[700px]:gap-5 @min-[700px]:py-2.5 @min-[700px]:pr-7 ${box}`}>
+      {/* On large screens it is a low band: what it says at the left, the hours at the right. */}
+      <div className="flex min-h-11 items-center justify-between gap-3 @min-[700px]:items-start @min-[700px]:gap-2 @min-[700px]:whitespace-nowrap">
         <p className="min-w-0 text-base font-semibold">
-          {when}: {says}
+          {when}
+          <span className="@min-[700px]:hidden">: </span>
+          <span className="whitespace-nowrap first-letter:uppercase @min-[700px]:block @min-[700px]:w-[240px] @min-[700px]:truncate @min-[700px]:text-[15px] @min-[700px]:font-normal">{says}</span>
         </p>
-        <button onClick={index ? () => onAhead(null) : onOpen} className="flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-medium">
+        <button onClick={index ? () => onAhead(null) : onOpen} className="relative flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-medium after:absolute after:-inset-x-2 after:-inset-y-2.5 @min-[700px]:min-h-6">
           {index ? t.backToNow : t.details}
           {!index && <Icon path="M9 6l6 6-6 6" size={16} />}
         </button>
       </div>
+      <div>
       <input
         type="range"
         min={0}
@@ -119,20 +124,21 @@ export function ForecastCard({ forecast: { hours, days }, outdoors, moment, mome
         aria-label={t.forecastHour}
         aria-valuetext={`${when}: ${says}`}
         onChange={({ target }) => onAhead(Number(target.value) ? hours[Number(target.value) - 1].at : null)}
-        className="hours block h-9 w-full cursor-pointer"
+        className="hours block h-9 w-full cursor-pointer @min-[700px]:h-8"
         style={{ "--at": index / last } as CSSProperties}
       />
-      <div aria-hidden="true" className="relative mx-[13px] h-[46px] text-[13px]">
+      <div aria-hidden="true" className="relative mx-[13px] h-[46px] text-[13px] @min-[700px]:h-[22px]">
         {ticks.map(({ i, at, condition }) => (
           <span
             key={i}
-            className="absolute top-0 flex -translate-x-1/2 flex-col items-center gap-0.5 whitespace-nowrap"
+            className="absolute top-0 flex -translate-x-1/2 flex-col items-center gap-0.5 whitespace-nowrap @min-[700px]:flex-row @min-[700px]:gap-1"
             style={{ left: `${(i / last) * 100}%` }}
           >
             <Icon path={skyOf(condition, i ? momentAt(at) : moment)} size={22} />
             {i ? hourOf(at, language) : t.atPresent}
           </span>
         ))}
+      </div>
       </div>
     </section>
   );
@@ -163,9 +169,10 @@ export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, mom
   const span = days.flatMap(({ low, temperature }) => [low, temperature].filter((value) => value !== null));
   const [least, most] = [Math.min(...span), Math.max(...span)];
   const along = (value: number) => ((value - least) / Math.max(1, most - least)) * 100;
+  const columns = useMost();
   const title = "mt-5 mb-1 px-1.5 text-base font-semibold";
   return (
-    <Sheet title={t.weather} t={t} onClose={onClose}>
+    <Sheet title={t.weather} t={t} onClose={onClose} columns={2}>
       <div className="flex items-end justify-between gap-3 px-1.5">
         <div>
           {temperature !== null && (
@@ -194,7 +201,7 @@ export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, mom
               </svg>
               <ol className="flex">
                 {cells.map(({ at, condition, temperature, wet }, i) => (
-                  <li key={at} className="flex shrink-0 flex-col items-center gap-1 text-[13px]" style={{ width: CELL }}>
+                  <li key={at} className="relative flex shrink-0 flex-col items-center gap-1 text-[13px]" style={{ width: CELL }}>
                     <span className="text-[15px] font-semibold">{short(temperature, language)}</span>
                     <Icon path={skyOf(condition, i ? momentAt(at) : moment)} size={22} />
                     {condition && <span className="sr-only">{t.condition[condition]}</span>}
@@ -210,9 +217,24 @@ export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, mom
       {days.length > 0 && (
         <section aria-label={t.nextDays}>
           <h2 className={title}>{t.nextDays}</h2>
+          {columns > 1 ? (
+            <ol className="grid auto-cols-fr grid-flow-col gap-2">
+              {days.map(({ at, condition, temperature, low, wet }) => (
+                <li key={at} className="relative flex min-w-0 flex-col items-center gap-1.5 rounded-[20px] bg-white/12 px-1 py-3 text-[15px]">
+                  <span className="font-semibold first-letter:uppercase">{dayName(at, language, t)}</span>
+                  <Icon path={skyOf(condition)} size={26} />
+                  {condition && <span className="sr-only">{t.condition[condition]}</span>}
+                  <span>
+                    <span className="font-semibold">{short(temperature, language)}</span> {short(low, language)}
+                  </span>
+                  <span className="h-5 text-[13px] whitespace-nowrap">{wet}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
           <ol>
             {days.map(({ at, condition, temperature, low, wet }) => (
-              <li key={at} className="grid min-h-11 grid-cols-[50px_24px_56px_34px_1fr_34px] items-center gap-1.5 px-1.5 text-[15px]">
+              <li key={at} className="relative grid min-h-11 grid-cols-[50px_24px_56px_34px_1fr_34px] items-center gap-1.5 px-1.5 text-[15px]">
                 <span className="font-semibold first-letter:uppercase">{dayName(at, language, t)}</span>
                 <span>
                   <Icon path={skyOf(condition)} size={22} />
@@ -232,6 +254,7 @@ export function ForecastSheet({ forecast: { hours, days }, outdoors, moment, mom
               </li>
             ))}
           </ol>
+          )}
         </section>
       )}
       {typeof attributes.attribution === "string" && <p className="mt-4 px-1.5 text-[13px]">{attributes.attribution}</p>}
